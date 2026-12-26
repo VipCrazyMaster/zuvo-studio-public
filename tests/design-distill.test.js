@@ -24,11 +24,11 @@ async function environment(t){
 const output={applicable:'左右对照的摄影故事',avoid:'避免大量小字',principle:'共享主体，章节翻转',variation:'更换色彩并调整转场时间'};
 test('local DSH analysis is opt-in, isolated, model-specific and uses the previewed text',async t=>{
   const {lib,id,post}=await environment(t);
-  const selection={model:'one',effort:'low'};
+  const selection={model:JSON.stringify(['deepseek-account','deepseek-flash']),effort:'low'};
   assert.notEqual((await post('start',{id,project:'missing',provider:'dsh-local',confirm:id,selection})).status,202);
   let calls=0;
   const rpc=Object.assign(new EventEmitter(),{
-    async init(){},async open(...args){assert.equal(args.length,0);return {...selection,items:[{model:'one'}]}},
+    async init(){},async open(...args){assert.equal(args.length,0);return {...selection,items:[{model:selection.model,name:'Flash'}]}},
     async prompt(text){
       calls++;
       assert.equal(text,preview.input[0]);

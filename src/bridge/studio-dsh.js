@@ -1,14 +1,15 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { DSH, Acp, catalog, findHarness, harnessOptions } from './dsh-acp.js';
+import { DSH, Acp, catalog, findHarness, harnessOptions, isAccountModel, useAccount } from './dsh-acp.js';
 import { serveDshTools } from './dsh-tools.js';
+import { pitchInstructions, reviewStatus } from './dsh-pitch.js';
 import { prompt } from './studio-codex.js';
 import { followDefault, supports } from './codex-models.js';
 import { RuntimeError } from '../runtime/deck.js';
 
 const eligible = j=>j.routing?.mode==='manual' && j.routing.target_agent_id===DSH &&
   !j.routing.target_session_id && ['queued','assigned','blocked'].includes(j.status);
-const reason=e=>e?.code==='ENOENT'?'missing':/401|403|credential|unauthorized|login|api.key|余额|insufficient/i.test(e?.message)?'login':
+const reason=e=>e?.code==='DSH_ACCOUNT'?'account':e?.code==='ENOENT'?'missing':/401|403|credential|unauthorized|login|api.key|余额|insufficient/i.test(e?.message)?'login':
   /unsupported|method not found|invalid params/i.test(e?.message)?'version':/timed out/i.test(e?.message)?'timeout':'unavailable';
 const notify=p=>p.emit('dsh-session');
 const owns=(s,j)=>j?.lease?.agent_id===DSH&&j.lease.session_id===s.session;
@@ -17,7 +18,8 @@ const ready=s=>s&&!s.closed&&['ready','working'].includes(s.phase);
 export function dshState(p) {
   const s=p.dsh;
   return {phase:s?.phase||'off',step:s?.step||null,error:s?.error||null,
-    listening:p.waiters.some(w=>w.agent_id===DSH),
+    // An external listener cannot confirm Studio's billing route.
+    listening:false,
     ...(ready(s)?{models:{...s.models,selection:s.selection,defaults:s.defaults},elapsed:s.elapsed}: {})};
 }
 export class StudioDsh {
@@ -30,7 +32,7 @@ export class StudioDsh {
     });
   }
   connect(p){
-    if(p.dsh&&!p.dsh.closed||dshState(p).listening||p.jobs.some(j=>j.lease?.agent_id===DSH))return dshState(p);
+    if(p.dsh&&!p.dsh.closed||p.jobs.some(j=>j.lease?.agent_id===DSH))return dshState(p);
     for(const s of this.sessions)if(!s.active&&!s.p.jobs.some(eligible)&&!s.p.listenerCount('dsh-session'))s.close();
     const s=p.dsh=new Session(this,p);
     this.sessions.add(s);notify(p);
@@ -50,6 +52,10 @@ export class StudioDsh {
       return dshState(p);
     } catch(e) {
       if(e instanceof RuntimeError)throw e;
+      if (e.code==='DSH_ACCOUNT') {
+        if(!s.active)s.close('account');
+        throw new RuntimeError('INVALID','桌面账号模型不可用，请检查 DeepSeek Harness 登录状态后重连。');
+      }
       throw new RuntimeError('INVALID','无法读取模型选项，请刷新或重新连接。');
     } finally {s.changing=false;notify(p);s.schedule()}
   }
@@ -92,9 +98,9 @@ class Session {
     const tools=await this.newTools();
     if(this.closed)return tools.close();
     this.tools=tools;
-    const c=await rpc.open(tools.server,tools.tools);
+    const c=await useAccount(await rpc.open(tools.server,tools.tools),(key,value)=>rpc.select(key,value));
     if(this.closed)return;
-    if(dshState(this.p).listening||this.p.jobs.some(j=>j.lease?.agent_id===DSH))return this.close();
+    if(this.p.jobs.some(j=>j.lease?.agent_id===DSH))return this.close();
     clearTimeout(this.timer);
     this.defaults={model:c.model,effort:c.effort};this.initial=c;
     this.models={status:c.items.length?'ready':'empty',items:c.items};
@@ -106,7 +112,7 @@ class Session {
     const generation=++this.toolsGeneration;
     return serveDshTools(this.manager.info(),this.p,()=>this.toolsGeneration===generation && this.active?.thread ? this.active:null,name=>{
       this.progress(/apply_ops|add_component/.test(name)?'editing':/validate|render_slide/.test(name)?'checking':'reading');
-    });
+    },this.manager.home);
   }
 
   async configure(action,choice){
@@ -116,13 +122,17 @@ class Session {
       return;
     }
     const refresh=action==='refresh-models';
-    if(!refresh && (choice?.mode!=='manual'||!this.models.items.some(x=>x.model===choice.model)))
+    if(!refresh && (choice?.mode!=='manual'||!isAccountModel(choice.model)||!this.models.items.some(x=>x.model===choice.model)))
       throw new RuntimeError('INVALID','此模型不可用，请刷新模型列表。');
     // Query on a separate, tool-free ACP session. Changing an ACP option in a
     // live session can otherwise affect the very next step of the current job.
     const r=await this.rpc.request('session/new',{cwd:this.rpc.cwd,mcpServers:[]});
     try {
-      let c=catalog(r.configOptions);
+      const select=async(configId,value)=>{
+        const changed=await this.rpc.request('session/set_config_option',{sessionId:r.sessionId,configId,value});
+        return catalog(changed.configOptions);
+      };
+      let c=await useAccount(catalog(r.configOptions),select);
       if(refresh){
         this.initial=c;
         this.defaults={model:c.model,effort:c.effort};
@@ -130,11 +140,7 @@ class Session {
       const selected=refresh?this.selection:choice;
       const model=selected.mode==='manual'?selected.model:c.model;
       const reset=selected.mode==='manual'&&!c.items.some(x=>x.model===model);
-      if(!reset&&model&&c.model!==model){
-        const changed=await this.rpc.request('session/set_config_option',{sessionId:r.sessionId,configId:'model',value:model});
-        c=catalog(changed.configOptions);
-        if(c.model!==model)throw Error('model rejected');
-      }
+      if(!reset&&model&&c.model!==model) c=await useAccount(c,select,{model});
       let selection=reset?followDefault:selected;
       if(selection.mode==='manual'){
         selection={mode:'manual',model,effort:selected.effort??c.effort};
@@ -167,7 +173,10 @@ class Session {
     const next=p.claimNext(DSH,this.session,eligible);
     if(!next)return;
     const {job,context}=next;
-    const a=this.active={job:job.id,session:this.session,turn:crypto.randomUUID(),thread:null,final:''};
+    // The resolved project brief already handles negation and edit scope.
+    // Do not require the user to repeat design keywords on follow-up turns.
+    const pitch=!!(context.creation?.competition || context.resources?.competition);
+    const a=this.active={job:job.id,session:this.session,turn:crypto.randomUUID(),thread:null,final:'',pitch,renders:new Map()};
     this.phase='working';this.progress('waiting');
     p.updateJob(job.id,{agent_id:DSH,status:'running'});
     this.keepAlive=setInterval(()=>{
@@ -189,19 +198,17 @@ class Session {
         c=await this.rpc.open(tools.server,tools.tools);
       }
       if(this.closed||a.cancelled)return;
-      if(requested.mode==='manual'){
-        if(!c.items.some(x=>x.model===requested.model))throw Error('unsupported model');
-        if(c.model!==requested.model)c=await this.rpc.select('model',requested.model);
-        if(!supports(c.items,requested)||c.model!==requested.model)throw Error('unsupported effort');
-        if(requested.effort!==null&&requested.effort!==c.effort)c=await this.rpc.select('reasoning_effort',requested.effort);
-        if(c.model!==requested.model||c.effort!==requested.effort)throw Error('setting not accepted');
-      }
+      // Do not run old queued API-key jobs on a different wallet.
+      const target=requested.mode==='manual'?requested:this.defaults;
+      if (!isAccountModel(target?.model)) throw Object.assign(Error('Invalid billing route'),{code:'DSH_ACCOUNT'});
+      c=await useAccount(c,(key,value)=>this.rpc.select(key,value),target);
+      if (requested.mode==='manual' && !supports(c.items,requested)) throw Error('unsupported effort');
       if(this.closed||a.cancelled||!owns(this,job))return;
       a.thread=this.rpc.sessionId;
       p.recordDshModel(job.id,this.session,{requested,configured:{model:c.model,effort:c.effort},actual:null});
       this.slow=setTimeout(()=>{if(this.step==='waiting')this.progress('slow')},15000);
       const data={project:p.id,job_id:job.id,instruction:job.instruction,scope:job.scope,base_revision:job.base_revision,attachments:job.attachments,context};
-      const reply=await this.rpc.prompt(prompt+'\nThe session tools have the prefix mcp__zuvo__. Use them to perform the edit and check zppt_live_status before finishing. Never change a different project or use other tools.\n'+JSON.stringify(data));
+      const reply=await this.rpc.prompt(prompt+(pitch?'\n'+pitchInstructions:'')+'\nThe session tools have the prefix mcp__zuvo__. Use them to perform the edit and check zppt_live_status before finishing. Never change a different project or use other tools.\n'+JSON.stringify(data));
       if(!a.cancelled&&owns(this,job)){
         const ok=reply.stopReason==='end_turn';
         this.finish(ok?(job.revisions?.length?'completed':'needs_input'):'failed',ok?a.final:'DeepSeek Harness 未能完成本次任务。');
@@ -210,6 +217,10 @@ class Session {
       if(!a.cancelled&&!this.closed){
         const kind=reason(e);
         if(kind==='timeout'||this.rpc.ended)return this.close(kind);
+        if(kind==='account'){
+          this.finish('failed','桌面账号模型不可用，未发送请求。请检查 DeepSeek Harness 登录状态，重新选择模型后再试。');
+          return this.close('account');
+        }
         this.finish('failed',kind==='login'?'请检查 DeepSeek 账号、权限和余额。':'DeepSeek 请求失败，请检查所选模型和网络后重试。');
         if(kind==='login')return this.close('login');
       }
@@ -223,7 +234,8 @@ class Session {
     const a=this.active,j=a&&this.p.jobs.find(j=>j.id===a.job);
     if(!owns(this,j))return;
     const update=(status,message)=>this.p.updateJob(j.id,{agent_id:DSH,status,message});
-    try{update(status,message||'请补充具体修改要求。')}
+    const missing=status==='completed'?reviewStatus(this.p,a):[];
+    try{if(missing.length)update('needs_input',missing.join(' '));else update(status,message||'请补充具体修改要求。')}
     catch{if(owns(this,j))update('failed','修改未通过验收，已保留当前进度。')}
   }
   cancel(){

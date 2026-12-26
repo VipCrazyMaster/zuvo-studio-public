@@ -14,6 +14,9 @@
 
 import { displayWidth } from '../export/display-type.js';
 import {coverStyles,titleLayout} from '../../studio/cover-type.js';
+import { pitchTable } from './delivery.js';
+import { pitchReview } from '../../studio/visual-review.js';
+import { tableStyles } from '../../studio/table-style.js';
 import { parsePath } from '../../studio/path.js';
 import { validModel } from '../export/model3d.js';
 import { validateNative } from '../export/office.js';
@@ -49,7 +52,7 @@ const FIELDS = {
   // 插入 → 视频: plays muted with the slide (PowerPoint 开始: 自动), `loop` = 循环播放，直到停止
   video: [...COMMON, 'clickToggle', 'bookmarks', 'src', 'poster', 'videoAspect', 'fit', 'alt', 'opacity', 'loop', 'muted'],
   line: [...COMMON, 'color', 'width', 'dash', 'arrowEnd', 'arrowStart', 'flipV'],
-  table: [...COMMON, 'rows', 'header', 'fontSize', 'color', 'headerFill', 'headerColor', 'borderColor', 'fontFace', 'colW'],
+  table: [...COMMON, 'rows', 'header', 'fontSize', 'color', 'headerFill', 'headerColor', 'borderColor', 'fontFace', 'colW', 'tableStyle', 'emphasisColumn'],
   chart: [...COMMON, ...chartFields],
 };
 
@@ -546,6 +549,12 @@ function sanitizeProps(type, props, { partial }) {
       case 'rows':
         if (!Array.isArray(v) || !v.length || v.some((r) => !Array.isArray(r) || r.some((c) => typeof c !== 'string'))) fail('INVALID_OP', 'rows must be string[][]');
         out[k] = v; break;
+      case 'tableStyle':
+        if (typeof v!=='string'||!Object.hasOwn(tableStyles,v)) fail('INVALID_OP','Unknown table style');
+        out[k]=v; break;
+      case 'emphasisColumn':
+        if (!Number.isSafeInteger(v)||v<0) fail('INVALID_OP','emphasisColumn must be a zero-based index');
+        out[k]=v; break;
       case 'colW':
         if (!Array.isArray(v) || v.some((n) => !isNum(n) || n <= 0)) fail('INVALID_OP', 'colW must be positive number[]');
         out[k] = v; break;
@@ -830,12 +839,15 @@ export function applyBatch(deck, batch, { maxOps = 500 } = {}) { // maxOps: serv
           if ('title' in (op.props || {})) { before.title = next.title; if (typeof op.props.title !== 'string') fail('INVALID_OP', 'title must be a string'); next.title = op.props.title; }
           if ('theme' in (op.props || {})) {
             before.theme = clone(next.theme);
-            for (const k of ['type', 'motion_recipe', 'direction']) if (k in (op.props.theme || {}) && !(k in before.theme)) before.theme[k] = null; // undo clears it again
+            for (const k of ['type', 'motion_recipe', 'direction', 'competition']) if (k in (op.props.theme || {}) && !(k in before.theme)) before.theme[k] = null; // undo clears it again
             const t = { ...op.props.theme };
             if ('type' in t) t.type = sanitizeType(t.type);
+            if ('competition' in t && t.competition !== true && t.competition !== null)
+              fail('INVALID_OP', 'theme.competition must be true or null');
             // the deck's default animation, chosen in 设计库 → 动画 (or by the agent for a new deck)
             if ('motion_recipe' in t && t.motion_recipe !== null && (typeof t.motion_recipe !== 'string' || !/^(motion|transition|effect|layout|interaction)\.[a-z0-9-]{2,80}$/.test(t.motion_recipe))) fail('INVALID_OP', 'theme.motion_recipe must be a tutorial recipe id such as motion.mask-hole-zoom-reveal, or null');
             next.theme = { ...next.theme, ...t };
+            if (next.theme.competition === null) delete next.theme.competition;
             if (next.theme.direction === null) delete next.theme.direction;
             if (next.theme.type === null) delete next.theme.type;
             if (next.theme.motion_recipe === null) delete next.theme.motion_recipe;
@@ -1035,7 +1047,7 @@ export function qualityIssues(deck, { slideIds = null } = {}) {
     const bg = slide.background;
     const flatBg = !bg || typeof bg === 'string' || !bg.image;
     const visual = slide.elements.some((e) => (e.type==='chart'&&e.chartTheme&&coversSlide(e,.18)) || (e.type === 'image' || e.type === 'video') || (e.type === 'shape' && (typeof e.fill === 'object' || e.softEdge) && coversSlide(e, 0.35)));
-    if (flatBg && !visual) push('quality', 'FLAT_SLIDE', slide, null, 'one flat background colour with no image, texture or large layered shape: add a background layer (photo, generated texture, gradient field, pattern) that fits the subject');
+    if (flatBg && !visual && !pitchTable(slide,deck.theme)) push('quality', 'FLAT_SLIDE', slide, null, 'one flat background colour with no image, texture or large layered shape: add a background layer (photo, generated texture, gradient field, pattern) that fits the subject');
   }
   const all = deck.slides.flatMap((s) => s.elements.flatMap(motionList));
   if (deck.slides.length >= 3 && all.length >= 3 && all.every(quiet)) push('quality', 'FADE_ONLY', null, null, `every one of the ${all.length} animations is a plain fade/appear: vary the motion by layer and role (move/scale/mask for the subject, slower drift for the background)`);
@@ -1228,6 +1240,6 @@ export function validateDeck(deck, { assetExists } = {}) {
   }
   faces.delete(undefined);
   if (faces.size > 3) issues.push({ level: 'warning', code: 'TOO_MANY_FONTS', slide_id: null, element_id: null, message: `the deck uses ${faces.size} typefaces (${[...faces].join(', ')}); keep it to 3 or fewer: one for titles, one for body text` });
-  issues.push(...qualityIssues(deck));
+  issues.push(...qualityIssues(deck),...pitchReview(deck));
   return { ok: !issues.some((i) => i.level === 'error'), issues };
 }

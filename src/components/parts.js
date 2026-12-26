@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import {juryLayout,juryCatalog,juryPrompts} from '../../studio/jury-layout.js';
+import {pitchCatalog,buildPitch} from './pitch.js';
 import {slots} from '../../studio/static-parts/landscape.js';
 import {observations} from '../../studio/static-parts/notes.js';
 import {imageFiles,mediaLayers} from '../../studio/static-parts/media.js';
@@ -29,9 +31,12 @@ for(const spec of Object.values(sets)){
   animation:'传入 data.animate=true，沿此组合的主图、题字、数据或路线分层播放。改用项目文字与素材，保留静态时省略此字段。',
   members:spec.items.map(([k,d],index)=>({index,kind:parts[k]?k:'inline',fields:Object.keys(d).filter(x=>['title','value','line','keyword','prefix','unit','labels','values'].includes(x))})),slots:'可按成员顺序传入 items 数组替换标题、数字或单项位置，整组默认 1280 × 720。'};
 }
+Object.assign(visualCatalog,pitchCatalog,juryCatalog);
 visualCatalog['part-study']={name:'逐页提取的组合',relation:'结构参考',slots:'key* (e.g. 063.02), x, y, w, accent, ink, labels[], value'};
 export function nativePart(kind,id,data){
  if(typeof id!=='string'||!/^[a-z][a-z0-9_-]{0,38}$/i.test(id))throw Error('需要有效的组件编号');
+ if(Object.hasOwn(juryCatalog,kind))return juryLayout(kind,id,data);
+ if(Object.hasOwn(pitchCatalog,kind))return buildPitch(kind,id,data);
  if(Object.hasOwn(sets,kind))return assemble(kind,id,data).elements;
  if(kind!=='part-study'&&Object.hasOwn(parts,kind))return buildPart(kind,id,data);
  if(kind!=='part-study')throw Error('该条目只供组合内部排版。');
@@ -48,10 +53,12 @@ export function materializePhotos(elements,project){
  const cache=new Map();
  for(const e of mediaLayers(elements)){
    if(/^assets\/[\w.-]+\.(png|jpe?g)$/i.test(e.src)&&project.resolveAsset(e.src))continue;
-   if(!imageFiles.has(e.src))throw Error('只支持已登记的内置素材。');
+   if(!imageFiles.has(e.src)&&!Object.hasOwn(juryPrompts,e.src))throw Error('只支持已登记的内置素材。');
    if(!cache.has(e.src)){
     const bytes=fs.readFileSync(fileURLToPath(new URL('../../previews/showcase/'+e.src,import.meta.url)));
-    cache.set(e.src,project.addAsset(e.src,bytes));
+    const prompt=juryPrompts[e.src];
+    cache.set(e.src,prompt?project.addImage({name:e.src,data:bytes.toString('base64'),provenance:{
+      kind:'generated',source:'Studio 竞赛案例',tool:'OpenAI ImageGen',prompt}}).src:project.addAsset(e.src,bytes));
    }
    e.src=cache.get(e.src);
  }

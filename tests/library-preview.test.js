@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { startServer } from '../src/server.js';
+import { directionOrder } from '../studio/direction-pages.js';
 import { launchBrowser } from './helpers/browser.js';
 
 // Use a shipped deck as the optional local variant. No private media required in CI.
@@ -235,7 +236,14 @@ test('Studio library plays a real study, seeks, returns to search, toggles the d
     await p.press('Escape');
     assert.equal(await p.eval("document.querySelector('.lib-search input').value"), '潮汐观测站');
     await p.clickSel('.lib-tabs [data-tab=dirs]');
-    assert.equal(await p.eval("document.querySelectorAll('.lib-card').length"),9);
+    assert.equal(await p.eval("document.querySelectorAll('.lib-card').length"),directionOrder.length + 1);
+    await p.clickSel('[data-key=competition]');
+    assert.equal(await p.eval("document.querySelectorAll('.lib-variants [data-variant]').length"),4);
+    await p.clickSel('.lib-detail [data-contest]');
+    await p.waitFor("document.querySelector('#pitchMode').getAttribute('aria-pressed')==='true'");
+    await p.press('Escape');
+    await p.clickSel('.lib-filters [data-contest]');
+    await p.waitFor("document.querySelector('#pitchMode').getAttribute('aria-pressed')==='false'");
     await p.clickSel('.lib-tabs [data-tab=hub]');
     await p.waitFor("!!document.querySelector('[data-hb=builder]')");
     await p.clickSel('[data-hb=library]');

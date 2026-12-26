@@ -3,6 +3,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
+import {pitchReview} from '../../studio/visual-review.js';
 import {RuntimeError} from '../runtime/deck.js';
 import {screenshotSlide} from '../render/screenshot.js';
 import {prepareExport} from './queue.js';
@@ -32,6 +33,7 @@ export function qualityService({home,workspaceFonts,port,token,office=renderOffi
     const old=sessions.get(project.id);
     if(old?.report.sha256===sha256 && old.report.pages.every(p=>p.comparison))return old.report;
     const {pages}=await inspectPackage(bytes,deck);
+    const pitch=pitchReview(deck);
     const history=await verifyPackage(bytes,deck,project.history.items);
     await fs.mkdir(root,{recursive:true});
     const dir=await fs.mkdtemp(path.join(root,'quality-'));
@@ -57,6 +59,7 @@ export function qualityService({home,workspaceFonts,port,token,office=renderOffi
         p.animationCount=entry?.exported?.effects??0;
         p.effects=[...new Set((source?.elements||[]).flatMap(e=>[e.motion].flat().filter(Boolean).map(m=>m.effect)))];
         for(const message of entry?.issues||[])problem('motion',message);
+        for(const note of pitch)if(note.slide_id===source?.id)problem('visual',note.message);
         for(const e of source?.elements||[]){
           if(e.type==='image'&&e.role==='inscription')
             problem('editable','主标题使用独立书法图片，可整体替换。如需逐字编辑，请使用原生题名。');

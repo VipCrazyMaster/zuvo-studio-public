@@ -112,18 +112,26 @@ function selectedRecord(r,indices,deck,one=false){
     targets,slides:[...slides],structural,inverse};
 }
 const remaining=(r,active)=>r.inverse.map((_,i)=>i).filter(i=>active.get(unitId(r.tx,i))!==false);
-export function unitsOf(r,deck,active,revertedBy){
+export function unitsOf(r,deck,active,revertedBy,history){
   if(!canSplit(r))return [];
   const changes=changeLines(deck,r.inverse);
+  const restored = new Map();
   return changes.map((c,i)=>{
     const id=unitId(r.tx,i);
     const restore=revertedBy.get(id)||null;
     if(restore){
-      const inverse=r.inverse[i];
-      c.text=inverse.op==='delete_element'?`恢复 ${inverse.element_id}`:
-        inverse.op==='delete_slide'?'恢复该页':`恢复第 ${i+1} 项修改`;
+      // The live object may already be gone. Recover its human-readable label
+      // and slide from the reversal, including grouped, cross-page restores.
+      if (!restored.has(restore)) {
+        const undo = history?.get(restore)?.inverse || [];
+        restored.set(restore, new Map(undo.map(op => [targetOf(op), op])));
+      }
+      const op = restored.get(restore).get(targetOf(r.inverse[i]));
+      if (op) c = changeLines(deck,[op])[0];
+      else c.text = `恢复第 ${i+1} 项修改`;
     }
-    return {...c,tx:id,index:i,restore,available:active.get(id)!==false};
+    const { ghost, ghost_page, ...label } = c;
+    return {...label,tx:id,index:i,restore,available:active.get(id)!==false};
   });
 }
 
@@ -207,6 +215,9 @@ export class History {
 
 // ------------------------------------------------------------------ preview
 const slideNo = (deck, id) => { const i = deck.slides.findIndex((s) => s.id === id); return i >= 0 ? i + 1 : null; };
+// Deleted objects have no live hit target on the canvas. Only give the preview
+// their visible footprint, never raw inverses, embedded media or slide notes.
+const footprint = ({ x, y, w, h, rot = 0 }) => ({ x, y, w, h, rot });
 function changeLines(deck, ops) {
   const out = [];
   for (const op of ops) {
@@ -227,8 +238,12 @@ function changeLines(deck, ops) {
       case 'set_deck': out.push({ kind: 'change', text: `演示文稿的${fieldsOf(Object.keys(op.props || {})).join('、')}改回原来的样子` }); break;
       default: out.push({ kind: 'change', text: op.op });
     }
+    const change = out.at(-1);
+    const slideId = op.slide_id || op.slide?.id || deck.slides[change.slide - 1]?.id;
+    if (slideId) change.slide_id = slideId;
+    if (op.op === '_restore_element') change.ghost = footprint(op.element);
+    if (op.op === '_restore_slide') change.ghost_page = op.slide.elements.map(footprint);
   }
-  // Collapse long lists: same text prefix per slide.
   return out;
 }
 
@@ -237,7 +252,8 @@ export function planRevert(history, deck, txIds) {
   const { active, revertedBy, partial } = history.effective();
   const problems = [];
   const set = [];
-  for (const id of [...new Set(txIds)]) {
+  const requested = new Set(txIds);
+  for (const id of requested) {
     let r = history.get(id,deck);
     if (!r) { problems.push({ code: 'UNKNOWN', tx: id, message: `${id} 不在可撤销的历史里（可能太早，或者没有记录撤销信息）` }); continue; }
     if (!active.get(r.parent||r.tx) || active.get(r.tx)===false) { problems.push({ code: 'ALREADY_REVERTED', tx: id, message: `${id} 已经被 ${revertedBy.get(r.tx) || '后来的操作'} 撤销了` }); continue; }
@@ -245,11 +261,11 @@ export function planRevert(history, deck, txIds) {
     if(r.parent){
       const parent=history.get(r.parent);
       const op=r.inverse[0];
-      if(txIds.includes(r.parent))problems.push({code:'DUPLICATE',message:'请选择整步或单项，不要同时选择。'});
+      if(requested.has(r.parent))problems.push({code:'DUPLICATE',message:'请选择整步或单项，不要同时选择。'});
       // Do not cascade from a page insertion into later objects in its batch.
       if(op.op==='delete_slide' && parent.kind!=='import' && findSlide(deck,op.slide_id)?.elements.length)
         problems.push({code:'DEPENDENCY',message:'本页仍有对象，请先撤销这些对象，或明确选择撤销整步。'});
-      if(parent.inverse.slice(0,r.indices[0]).some((e,i)=>targetOf(e)===targetOf(op) && active.get(unitId(r.parent,i))!==false))
+      if(parent.inverse.slice(0,r.indices[0]).some((e,i)=>targetOf(e)===targetOf(op) && active.get(unitId(r.parent,i))!==false && !requested.has(unitId(r.parent,i))))
         problems.push({code:'DEPENDENCY',message:'同一对象还有更新的操作，请先从最近一项开始撤销。'});
       r.desc=changeLines(deck,r.inverse)[0].text;
     }else if(canSplit(r)&&partial.has(r.tx)){
@@ -257,7 +273,9 @@ export function planRevert(history, deck, txIds) {
     }
     set.push(r);
   }
-  set.sort((a, b) => b.revision - a.revision); // newest first: inverses apply in reverse order
+  // Users may tick rows in any order. Run siblings in the batch's original
+  // inverse order to restore overlapping edits and stacking positions exactly.
+  set.sort((a,b) => b.revision - a.revision || (a.indices?.[0] || 0) - (b.indices?.[0] || 0));
   const conflicts = set.length ? history.laterConflicts(set, active,partial,deck) : [];
   // Current-state check as well: something changed a target after the newest selected step
   // without a record (older history, or a record that failed to write).
@@ -291,7 +309,7 @@ export function planRevert(history, deck, txIds) {
     steps: set.map((r) => ({ tx: r.tx, revision: r.revision, actor: r.actor, job_id: r.job_id, desc: r.desc, kind: r.kind, ts: r.ts })),
     changes: changeLines(deck, ops),
     ...(txIds.length===1 && !parseUnit(txIds[0]) && canSplit(history.get(txIds[0]))?
-      {parts:unitsOf(history.get(txIds[0]),deck,active,revertedBy)}:{}),
+      {parts:unitsOf(history.get(txIds[0]),deck,active,revertedBy,history)}:{}),
     conflicts: conflicts.sort((a, b) => a.revision - b.revision).map((c) => ({ ...c, labels: labels(c) })),
     problems,
     ops: ops.length,

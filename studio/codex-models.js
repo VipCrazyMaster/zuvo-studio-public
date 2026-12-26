@@ -9,7 +9,7 @@ const notices = {
   unavailable: '请检查网络或登录状态，然后刷新列表。',
 };
 function modelName(value){
-  try {const [provider,name]=JSON.parse(value);if(typeof provider==='string'&&typeof name==='string')return provider+' / '+name}catch{}
+  try {const [provider,name]=JSON.parse(value);if(typeof provider==='string'&&typeof name==='string')return (provider==='deepseek-account'?'DeepSeek Account':provider==='deepseek-official'?'DeepSeek API Key':provider)+' / '+name}catch{}
   return value;
 }
 const pair = value => [modelName(value?.model), value?.effort].filter(Boolean).join(' · ');
@@ -74,13 +74,13 @@ export function renderModels() {
     : pair(manual ? selection : defaults) || '配置未由协议确认';
   choice.title = choice.textContent;
   panel.classList.toggle('has-notice', !!notices[status] || !!reset);
-  model.replaceChildren(new Option(S.provider==='dsh'?'跟随 DeepSeek 默认配置':'跟随 Codex 默认配置', ''));
+  model.replaceChildren(new Option(S.provider==='dsh'?'桌面账号默认模型':'跟随 Codex 默认配置', ''));
   const groups=new Map();
   for (const item of items) {
     if(dsh && item.provider){
       if(!groups.has(item.provider)){
         const group=document.createElement('optgroup');
-        group.label=item.provider;
+        group.label=item.provider==='deepseek-account'?'DeepSeek Account':item.provider;
         groups.set(item.provider,group);
         model.append(group);
       }
@@ -101,7 +101,7 @@ export function renderModels() {
   effort.disabled = model.disabled || !current?.efforts.length;
   const notice = $('#cxNotice');
   notice.textContent = [reset && '原选项已失效，新任务已恢复默认。', notices[status],
-    S.provider==='dsh' && !notices[status] && '模型由本机 Harness 提供。请确认所选服务商后再发送。', notices[status] && pair(defaults) && '本机配置 · ' + pair(defaults)].filter(Boolean).join(' ');
+    S.provider==='dsh' && !notices[status] && '此入口只使用 DeepSeek Harness 桌面账号。密钥计费请使用 API Key 入口。', notices[status] && pair(defaults) && '本机配置 · ' + pair(defaults)].filter(Boolean).join(' ');
   notice.hidden = !notice.textContent;
   refresh.disabled = loading || pending;
   refresh.textContent = loading ? '读取中…' : '刷新列表';

@@ -8,6 +8,7 @@ import { client } from '../src/client.js';
 import { exportPptx } from '../src/export/pptx.js';
 import JSZip from 'jszip';
 import { newDeck, applyBatch, validateDeck } from '../src/runtime/deck.js';
+import { competitionStudy } from '../studio/competition-pages.js';
 import { directionOrder, directionPages } from '../studio/direction-pages.js';
 
 const actor = { kind: 'human', id: 'studio' };
@@ -85,6 +86,53 @@ test('each direction renders an editable cover and a content page with local art
       const issues = validateDeck(deck).issues.filter(e => e.level === 'error' || ['TEXT_OVERFLOW', 'TEXT_OVERLAP'].includes(e.code));
       assert.deepEqual(issues, [], p.title);
     }
+  }
+});
+
+test('pitch mode sends the topic-specific brief on a blank deck without changing art or motion', async () => {
+  const id = 'pitch-option';
+  await c.create(id, '选题');
+  const theme = {direction:'ink-scroll', motion_recipe:'motion.proof-index', fontFace:'SimSun'};
+  const set = props => c.apply(id, {actor, ops:[{op:'set_deck',props:{theme:props}}]});
+  await set(theme);
+  const before = (await c.snapshot(id)).deck.theme;
+  const job = {instruction:'制作一份稻田巡检方案', first_draft:true, scope:{kind:'deck'}};
+  const context = (change = {}) => server.store.get(id).buildContext({...job, ...change});
+  assert.equal(context().creation.competition, undefined);
+  await set({competition:true});
+  assert.deepEqual((await c.snapshot(id)).deck.theme, {...before,competition:true});
+  assert.match(context().resources.competition, /地块/);
+  assert.match(context().creation.competition, /核验页/);
+  assert.match(context({instruction:'整理博物馆项目'}).resources.competition, /器物/);
+  assert.match(context({instruction:'只用纯文字'}).resources.competition, /无图/);
+  assert.equal(context({instruction:'不要国赛风格'}).resources.competition,undefined);
+  assert.equal(context({instruction:'Without competition mode'}).creation.competition,undefined);
+  await c.undo(id,actor);
+  assert.deepEqual((await c.snapshot(id)).deck.theme,before);
+  await c.redo(id,actor);
+  assert.equal((await c.snapshot(id)).deck.theme.competition,true);
+  await set({competition:null});
+  assert.deepEqual((await c.snapshot(id)).deck.theme,before);
+  await assert.rejects(set({competition:'yes'}),/competition/);
+});
+
+test('both pitch examples are editable, use shipped media and fit on the canvas',async()=>{
+  const {pages} = competitionStudy();
+  assert.equal(pages.length,4);
+  for (const page of pages) {
+    const ops = [{op:'add_slide', slide_id:'s', background:page.background}];
+    for (const e of page.elements) {
+      const element = {...e};
+      if (element.type === 'image') {
+        assert.equal((await get('showcase/'+element.src)).status,200);
+        element.src='assets/'+element.src;
+      }
+      ops.push({op:'add_element',slide_id:'s',element});
+    }
+    const {deck}=applyBatch(newDeck({id:'pitch'}),{actor,ops});
+    assert.ok(deck.slides[0].elements.filter(e=>e.type==='text').length>=5);
+    assert.ok(deck.slides[0].elements.some(e=>e.motion));
+    assert.deepEqual(validateDeck(deck).issues.filter(e=>e.level==='error'||['TEXT_OVERLAP','TEXT_OVERFLOW'].includes(e.code)),[],page.title);
   }
 });
 

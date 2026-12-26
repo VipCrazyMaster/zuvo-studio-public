@@ -3,7 +3,7 @@ import { saveDownload, nativeWindow } from './save.js';
 // zuoyi-ppt Studio — boot, live sync, top bar, agent feed, log, keyboard.
 import { bindLanguage,translate } from './locale.js';
 import { receiveStage, noteJob, describeJob, feedback } from './live.js';
-import { openLibrary } from './library.js';
+import { openLibrary, togglePitchMode } from './library.js';
 import {storyEditor,briefChip,briefLabel,instructionFor} from './story.js';
 import {openFonts} from './font-browser.js';
 import {openOfficeLibrary} from './office-library.js';
@@ -277,9 +277,9 @@ $('#projBtn').onclick = async (e) => {
     ...(S.projectId ? [{ label: '把 PPTX 加到当前项目…', icon: I.upload, fn: () => pickPptx({ mode: 'append' }) }] : []),
   ], anchor, { className: 'proj-menu' });
 };
-async function changeTrash(p,restore){
-  return api('/projects/'+encodeURIComponent(p.id)+(restore?'/restore':'/trash'),{
-    method:'POST',headers:menuHeaders,body:JSON.stringify({confirm:p.id,revision:p.revision,key:p.key})
+async function changeTrash(p,action){
+  return api('/projects/'+encodeURIComponent(p.id)+'/'+action,{
+    method:'POST',headers:menuHeaders,body:JSON.stringify({confirm:p.id,revision:p.revision,key:p.key,permanent:action==='purge'})
   });
 }
 function confirmTrash(p){
@@ -294,7 +294,7 @@ function confirmTrash(p){
     button.disabled=true;deletingId=p.id;
     try{
       await S.store?.settle();
-      const marker=await changeTrash(p,false);
+      const marker=await changeTrash(p,'trash');
       close();
       const remaining=await projectList();
       if(S.projectId===p.id){
@@ -311,18 +311,52 @@ function confirmTrash(p){
 }
 async function restoreProject(p,close){
   try{
-    await changeTrash(p,true);close?.();await projectList();
+    await changeTrash(p,'restore');close?.();await projectList();
     if(!S.projectId)await openProject(p.id);
     else toast(translate('已还原文稿'),{kind:'ok',action:{label:translate('打开'),fn:()=>switchProject(p.id)}});
   }catch(err){toast(err.message,{kind:'err'});}
 }
+function confirmPurge(p){
+  const back=()=>{close();showTrash();return true;};
+  const {host,close}=openSheet('<h2>彻底删除这份文稿？</h2>'+
+    '<p class="project-confirm-name" data-user>'+esc(docName(p))+'</p>'+
+    '<div class="dim">'+p.slides+' 页　<code data-user>'+esc(p.id)+'</code></div>'+
+    '<p>文稿、项目内的素材和历史记录将永久删除，无法还原。</p>'+
+    '<div class="dim">外部关联文件将保留。</div>'+
+    '<p class="field-err" role="alert"></p><div class="sheet-acts">'+
+    '<button class="btn" data-cancel autofocus>取消</button><button class="btn project-trash" data-confirm-purge>彻底删除</button></div>',
+    {onEscape:()=>deletingId!==null||back()});
+  const button=$('[data-confirm-purge]',host),cancel=$('[data-cancel]',host);
+  cancel.onclick=back;
+  button.onclick=async()=>{
+    if(deletingId)return;
+    button.disabled=cancel.disabled=true;deletingId=p.id;
+    try{
+      await changeTrash(p,'purge');
+      deletedProjects=deletedProjects.filter(r=>r.key!==p.key);
+      if(button.isConnected&&host.classList.contains('on')){
+        close();
+        if(deletedProjects.length)showTrash();
+        else if(!S.projectId)newProjectSheet();
+      }
+      toast(translate('已彻底删除文稿'),{kind:'ok'});
+    }catch(err){
+      if(button.isConnected&&host.classList.contains('on'))$('.field-err',host).textContent=err.message;
+      else toast(err.message,{kind:'err'});
+      button.disabled=cancel.disabled=false;
+    }finally{deletingId=null;}
+  };
+}
 function showTrash(){
-  const rows=deletedProjects.map((p,i)=>'<div class="trash-item"><b data-user title="'+esc(docName(p))+'">'+esc(docName(p))+
-    '</b><span class="dim">'+p.slides+' 页</span><button class="btn" data-restore="'+i+'">还原</button></div>').join('');
+  const rows=deletedProjects.map((p,i)=>'<div class="trash-item"><div data-user><b title="'+esc(docName(p))+'">'+esc(docName(p))+
+    '</b><small class="dim">'+esc(p.id)+'</small></div><span class="dim">'+p.slides+' 页</span>'+
+    '<button class="btn" data-restore="'+i+'">还原</button><button class="btn project-trash" data-purge="'+i+'">彻底删除</button></div>').join('');
   const {host,close}=openSheet('<h2>最近删除</h2><div class="trash-scroll">'+rows+'</div><div class="sheet-acts"><button class="btn" data-close>关闭</button></div>');
   for(const b of $$('[data-restore]',host)){
     const rec=deletedProjects[+b.dataset.restore];
-    b.onclick=async()=>{b.disabled=true;await restoreProject(rec,close);b.disabled=false;};
+    const purge=$('[data-purge]',b.parentElement);
+    b.onclick=async()=>{b.disabled=purge.disabled=true;await restoreProject(rec,close);b.disabled=purge.disabled=false;};
+    purge.onclick=()=>{close();confirmPurge(rec);};
   }
 }
 setupImport({
@@ -342,7 +376,7 @@ function defaultProjectId() {
   return id;
 }
 function newProjectSheet() {
-  const { host, close } = openSheet(`<div class="np-heading"><div><span class="eyebrow">Zuvo Studio　1.2</span><h2>创建 PPT</h2></div><button class="lang-switch" type="button" data-lang-switch>EN</button></div>
+  const { host, close } = openSheet(`<div class="np-heading"><div><span class="eyebrow" data-studio-version>Zuvo Studio</span><h2>创建 PPT</h2></div><button class="lang-switch" type="button" data-lang-switch>EN</button></div>
     <button type="button" id="npImport" class="new-import">${I.upload}<strong>打开现有 PPTX</strong>
       <small>作为独立项目导入，保留原文件</small><span>↗</span></button>
     <form id="npForm"><label class="np-label" for="npId">文稿名称</label>
@@ -351,6 +385,7 @@ function newProjectSheet() {
       <label for="npAgent">项目助手</label>
       <select id="npAgent"><option value="codex">Codex</option><option value="dsh">DeepSeek Harness</option><option value="api">API Key</option></select>
     </div>
+    <label class="np-pitch"><input type="checkbox" id="npPitch"><b>国赛路演</b><span>按项目组织论点、实物和测算</span></label>
     <label class="np-label" for="npBrief">交给 Agent 生成（可选）</label><textarea id="npBrief" autofocus spellcheck="false" placeholder="比如：给投资人讲我们的深海机器人，10 页左右，要有动画"></textarea>
     <p class="field-err" id="npErr"></p>
     <div class="sheet-acts">${deletedProjects.length?'<button class="btn" type="button" data-restore-list>最近删除</button>':''}<button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit" id="npGo">创建</button></div></form>`);
@@ -358,8 +393,10 @@ function newProjectSheet() {
   $('#npImport', host).onclick = () => { close(); pickPptx(); };
   const inp = $('#npId', host), brief = $('#npBrief', host), go = $('#npGo', host);
   const assistant = $('#npAgent',host);
+  const badge = $('[data-studio-version]',host);
+  api('/health').then(({version})=>{ if (badge.isConnected && version) badge.textContent = 'Zuvo Studio　'+version; }).catch(()=>{});
   inp.onfocus=()=>inp.select();
-  assistant.value = S.provider || 'codex';
+  assistant.value = S.studio?.target_agent_id==='deepseek-harness' || (!S.studio && nativeWindow()) ? 'dsh' : S.provider || 'codex';
   const label = () => { go.textContent = brief.value.trim() ? '创建并交给 Agent' : '创建空白 PPT'; };
   label(); brief.addEventListener('input', label);
   inp.addEventListener('input', () => { $('#npErr', host).textContent = ''; });
@@ -368,12 +405,19 @@ function newProjectSheet() {
     const title = inp.value.trim() || '未命名演示文稿';
     const slug = title.toLowerCase().replace(/[\s_]+/g, '-');
     const id = /^[a-z0-9][a-z0-9-]{0,47}$/.test(slug) && !deletedProjects.some(p=>p.id===slug) ? slug : defaultProjectId();
-    const text = brief.value.trim();
+    const text = brief.value.trim(), pitch = $('#npPitch',host).checked;
     go.disabled = true;
     try {
       await api('/projects', { method: 'POST', body: JSON.stringify({ id, title }) });
       if(!assistant.parentElement.hidden) safeSet('zuvo.agent.'+id,assistant.value);
       close(); S.projects = (await api('/projects')).projects; await switchProject(id);
+      if (S.projectId !== id) return;
+      if (pitch) {
+        const store = S.store;
+        store.commit([{op:'set_deck',props:{theme:{competition:true}}}], '启用国赛路演');
+        await store.settle();
+        if (S.store !== store || !view().theme.competition) return;
+      }
       if (text && assistant.value === 'api') { A.setScope('deck'); input.value=text; autosize(); setTab('agent',{open:true}); apiSettings(); }
       else if (text) { A.setScope('deck'); if (await A.sendInstruction(text)) toast('已创建，整份 PPT 交给 Agent 生成。'); }
     } catch (e) { go.disabled = false; $('#npErr', host).textContent = e.info?.code === 'EXISTS' ? '已经有同名项目了，换一个名字。' : e.message; }
@@ -672,6 +716,7 @@ onRender('composer', () => {
   const slide = curSlide();
   const sc = A.effectiveScope();
   briefChip();
+  $('#pitchMode').setAttribute('aria-pressed', !!view()?.theme?.competition);
   const n = sc.kind === 'selection' ? S.selection.length : 0;
   const nums = (ids) => ids.map((id) => slideIndex(id) + 1).filter((x) => x > 0).sort((a, b) => a - b);
   const scopeText = sc.kind === 'deck' ? (view()?.slides.length ? `整份 PPT（${view().slides.length} 页，可增删和调整顺序）` : '整份 PPT（新建）')
@@ -815,6 +860,7 @@ input.addEventListener('keydown', (e) => {
 function editStory(initial){
   storyEditor({initial, send, library:draft=>openLibrary('motion',{draft})});
 }
+$('#pitchMode').onclick=togglePitchMode;
 $('#storyStart').onclick=()=>editStory();
 $('#storyStart').insertAdjacentHTML('afterbegin',I.play);
 $('[data-story-edit]').onclick=()=>editStory();
@@ -965,7 +1011,7 @@ function openCommands() {
     ['字体库',()=>openFonts(),'已导入 字体 试写'],['封面题字',()=>openCoverEditor(),'书法 字效 标题'],
     ['导入字体',()=>openFonts({pick:true})],['原生动画',()=>openOfficeLibrary(),'进入 强调 退出 路径 PowerPoint'],
     ['背景图片',A.setBackgroundImage],['找图',A.findImage,'图片 互联网 素材'],['关联素材目录',materialsSheet,'文件夹 工作区'],
-    ['静态技法',()=>openLibrary('static'),'组件 组合 排版 资料 图表 边框'],['风格方向',()=>openLibrary('dirs')],['导出 PDF',()=>{$('#deliverBtn').click();$('#sheet.on [data-delivery=pdf]')?.click();}],
+    ['静态技法',()=>openLibrary('static'),'组件 组合 排版 资料 图表 边框'],['风格方向',()=>openLibrary('dirs')],['国赛路演',()=>openLibrary('dirs',{query:'国赛路演'}),'双创 挑战杯 创新创业 竞赛 pitch'],['导出 PDF',()=>{$('#deliverBtn').click();$('#sheet.on [data-delivery=pdf]')?.click();}],
     ['导入 PPTX', () => pickPptx()], ['新建项目', newProjectSheet], ['从本页放映', () => $('#presentBtn').click()],
     ['导出 PPTX', () => exportDeck()], ['交付核对 · 离线 HTML · PowerPoint PPSX', () => $('#deliverBtn').click()], ['编辑动画', () => setTab('motion',{open:true})],
     ['修改历史', () => setTab('log',{open:true})], ['复制当前页', () => A.duplicateSlide()],
@@ -1002,9 +1048,8 @@ boot().catch((e) => toast(`打不开：${e.message}`, { kind: 'err', ms: 8000 })
 // Plain manual editing: works with no Agent connected; each insert is one undoable step.
 {
   const bar = $('#insertBar');
-  const ic = { chart:I.type.chart, font:'<span class="type-icon">Aa</span>',cover:'<span class="ct-glyph">书</span>',video: I.play, text: I.type.text, image: I.type.image, shape: I.type.shape, library: I.book, bg: I.type.slide };
-  for (const b of $$('[data-ins]', bar)) b.innerHTML = ic[b.dataset.ins];
-  const shapes = [['rect', '矩形'], ['roundRect', '圆角矩形'], ['ellipse', '圆形'], ['rightArrow', '箭头'], ['line', '线条']];
+  const ic = { chart:I.type.chart, font:'<span class="type-icon" aria-hidden="true">Aa</span>',cover:'<span class="ct-glyph" aria-hidden="true">书</span>',video: I.play, text: I.type.text, image: I.type.image, library: I.book, bg: I.type.slide };
+  for (const b of $$('[data-ins]', bar)) b.insertAdjacentHTML('afterbegin',ic[b.dataset.ins]);
   bar.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-ins]'); if (!b) return;
     const k = b.dataset.ins;
@@ -1018,7 +1063,6 @@ boot().catch((e) => toast(`打不开：${e.message}`, { kind: 'err', ms: 8000 })
     else if (k === 'font') openFonts();
     else if (k === 'cover') openCoverEditor();
     else if (k === 'library') openLibrary();
-    else if (k === 'shape') openMenu(shapes.map(([v, label]) => ({ label, fn: () => A.insertElement(v) })), b);
     else if (k === 'bg') {
       const s = curSlide(); if (!s) return;
       openMenu([

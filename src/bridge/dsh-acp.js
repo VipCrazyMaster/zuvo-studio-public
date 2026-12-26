@@ -11,6 +11,48 @@ import { createInterface } from 'node:readline';
 import { identifier } from './codex-models.js';
 
 export const DSH = 'deepseek-harness';
+const accountProvider = 'deepseek-account';
+const defaultModel = 'deepseek-flash';
+const accountDefault = JSON.stringify([accountProvider, defaultModel]);
+
+// ACP identifiers are JSON tuples. Neither a friendly name nor a provider
+// group alone proves which credentials the next request will use.
+export function isAccountModel(value) {
+  if (!identifier(value)) return false;
+  try {
+    const pair = JSON.parse(value);
+    return Array.isArray(pair) && pair.length===2 && pair[0]===accountProvider &&
+      typeof pair[1]==='string' && !!pair[1].trim() && JSON.stringify(pair)===value;
+  } catch { return false; }
+}
+
+function accountModels(c) {
+  const items = c.items.filter(i=>isAccountModel(i.model) && (!i.provider || i.provider===accountProvider));
+  // Harness echoes an unlisted configured model with its raw id as its
+  // label if the account is signed out or discovery failed.
+  return items.filter(i=>i.name!==JSON.parse(i.model)[1]);
+}
+const unavailable = () => Object.assign(Error('No verified DeepSeek desktop account model'), {code:'DSH_ACCOUNT'});
+
+// The first session, option preview, new turns and template analysis must
+// each verify the model selected by their own ACP session before prompting.
+export async function useAccount(c, select, requested = {}) {
+  const items = accountModels(c);
+  const model = requested.model ?? (items.some(i=>i.model===c.model) ? c.model : accountDefault);
+  if (!items.some(i=>i.model===model)) throw unavailable();
+  if (c.model!==model) c=await select('model',model);
+  const active = config => config.model===model && accountModels(config).find(i=>i.model===model);
+  const current = active(c);
+  if (!current) throw unavailable();
+  if (requested.effort != null && requested.effort!==c.effort) {
+    if (!current.efforts.includes(requested.effort)) throw Error('unsupported effort');
+    c=await select('reasoning_effort',requested.effort);
+  }
+  if (!active(c)) throw unavailable();
+  if (requested.effort!=null && requested.effort!==c.effort) throw Error('setting not accepted');
+  return {...c,items:accountModels(c)};
+}
+
 export async function findHarness(env = process.env) {
   const desktop = file => {
     if (!file || !path.isAbsolute(file) || !fs.existsSync(file)) return;
@@ -78,15 +120,19 @@ export function harnessOptions(dir, executable, env=process.env) {
   fs.mkdirSync(root,{recursive:true}); fs.mkdirSync(workspace,{recursive:true});
   const entry=path.join(dir,'studio.patch.yml');
   const disable=['tool-bash','tool-pwsh','tool-fs','tool-fs-search','tool-jobs','tool-working-directory','tool-skill','tool-subagent','tool-subagent-control','tool-subagent-fork','tool-workflow','tool-web','tool-goal','tool-todo','agent-instructions','skill-filesystem','session-telemetry-otel','session-log-deepseek','session-title-llm'];
-  const patches=disable.map(id=>({id,disabled:true}));
+  // Keep personal ACP providers out of the embedded Studio process. The
+  // standalone Harness and Studio's separate API Key panel keep their settings.
+  const patches=[...disable,'llm-deepseek','llm-pi-ai'].map(id=>({id,disabled:true}));
+  for (const id of ['acp','agent-default-model'])
+    patches.push({id,config:{provider:accountProvider,model:defaultModel}});
   const credentials=path.join(home,'.credentials.yaml');
   if(fs.existsSync(credentials))patches.push({id:'credentials',config:{path:credentials}});
   fs.writeFileSync(entry,JSON.stringify(patches),{mode:0o600});
   const args=[...executable.args,'--profile','acp'];
-  const extra=path.join(home,'profiles','acp','cordis.patch.yml');
-  if (fs.existsSync(extra)) args.push('--patch',extra);
   args.push('--patch',entry);
   const childEnv={...env,DSH_HOME:root,DSH_AGENTS_HOME:path.join(root,'agents')};
+  for (const k of Object.keys(childEnv))
+    if (/^DEEPSEEK_(?:API_KEY|BASE_URL)$/i.test(k)) delete childEnv[k];
   if (executable.desktop) childEnv.ELECTRON_RUN_AS_NODE='1';
   return {file:executable.file,args,env:childEnv,cwd:workspace};
 }

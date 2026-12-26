@@ -8,6 +8,7 @@ export const designContract = [
   '先验素材，再做构图，再做字形与动画，最后逐页渲染检查。写入前对照以下硬性验收条件。',
   '交付稿中严禁自行添加防御性标注。不要解释图片如何制作、是否实拍、内容是否仅供参考。任何页面都不得讲解 AI 生成技术、生成原理、模型、提示词、操作步骤或制作流程，正文也不例外。禁止在标题、正文、图片角落、脚注、图注、图表、替代文本或讲者备注中写入 AI 生成、生成图、非实拍、非历史影像、概念示意等标签，无论中英文、字号和位置。生图提示中要求画面无字、无标签。来源及生成方式仅记入本机素材记录。不要虚构事实或将生成图称作实拍。材料有疑问仅在会话中处理。',
   authoringGuidance,
+  '国赛路演模式的对照、验证和测算页可以用有实际内容的大幅原生表格作为主视觉。表格应清晰可读，至少三行两列，占页面至少 28%。空白表格、重复内容、小角标或遮住的表格不算。其他影像页仍需核对实拍与构图。',
   '主视觉必须大面积参与构图，建议约半页或更大。可用异形开窗、曲线叠层、通栏影像、景深、图内留白和局部特写。影像页使用任何颜色的纯色底板都不合格，尤其禁止左右或上下直切的纯色矩形配图，也不能用换色、渐变底板、移到另一侧或小装饰绕过。先安排主体轮廓和阅读动线，再围绕画面排字。',
   '标题使用契合行业气质的展示字体，正文使用易读字体，数字有独立层级。保留用户已选字体。技术页优先用二维爆炸图、拆解图或清晰的设备照片。主体居中或按轮廓布置，在部件位置用可编辑直线引出名称与说明。无须建模、倾斜整页或凭空编造设备规格。',
   '用图片自身的亮暗和留白承载文字。对比远景、局部、剖面和人的尺度，让不同页面回答不同问题。发布页选与题材匹配的展示体，数字和单位要区分层级，正文用易读字体，不把西文数字字体套给中文。选中素材后检查纹理、分辨率和裁切；按实际字形复查换行、局部对比与遮挡。',
@@ -301,6 +302,41 @@ export function covered(slide, index) {
     e.x + e.w >= Math.min(1280, subject.x + subject.w) && e.y + e.h >= Math.min(720, subject.y + subject.h));
 }
 
+// In a pitch, a full comparison or calculation table is itself the visual.
+// Use the same decision for flat-slide checks, first drafts and delivery.
+export function pitchTable(slide, theme) {
+  if (theme?.competition !== true) return false;
+  return slide.elements.some((el,i) => {
+    if (el.type !== 'table' || (el.opacity ?? 1) < .8 || (el.fontSize ?? 18) < 14 ||
+        !Array.isArray(el.rows) || el.rows.length < 3 || covered(slide,i)) return false;
+    const w = Math.max(0, Math.min(1280,el.x+el.w)-Math.max(0,el.x));
+    const h = Math.max(0, Math.min(720,el.y+el.h)-Math.max(0,el.y));
+    if (w*h < .28*1280*720 || w*h < .90*el.w*el.h) return false;
+    const filled = row => Array.isArray(row) && row.filter(cell=>typeof cell==='string' && cell.trim()).length >= 2;
+    const rows = el.rows.filter(filled);
+    return rows.length >= Math.max(3, el.rows.length*.75) &&
+      new Set(rows.map(row=>row.map(cell=>cell.trim()).join('\n'))).size >= 3;
+  });
+}
+
+// Multiple aligned evidence photos can carry a comparison without a
+// full-bleed scenic background. Insist on distinct usable sources, aligned
+// labels and enough area remaining visible after masks and overlays.
+function evidenceRow(slide,theme,fp,usable) {
+  if (!theme?.competition || fp.share<.25) return false;
+  const visibleWidth=e=>Math.max(0,Math.min(1280,e.x+e.w)-Math.max(0,e.x));
+  const visibleHeight=e=>Math.max(0,Math.min(720,e.y+e.h)-Math.max(0,e.y));
+  const pictures=slide.elements.filter((e,i)=>e.type==='image' && (e.opacity??1)>.7 &&
+    visibleWidth(e)*visibleHeight(e)>72000 && e.w<740 && !covered(slide,i) &&
+    (!usable||usable(e.src,e.type,e)));
+  return pictures.some(a=>{
+    const row=pictures.filter(e=>Math.abs(e.y-a.y)<50 && Math.abs(e.h-a.h)<75 &&
+      slide.elements.some(t=>t.type==='text' && t.text?.trim() && t.fontSize>=18 && (t.opacity??1)>.6 &&
+        t.x+t.w/2>e.x && t.x+t.w/2<e.x+e.w && t.y>=e.y && t.y<=e.y+e.h+110));
+    return new Set(row.map(e=>e.src)).size>=2 && row.some(e=>e.x>=a.x+a.w*.95);
+  });
+}
+
 // Provenance can tell us a scene was generated. Never infer that a photo
 // is genuine or prize-winning from its pixels, or block a calligraphic title.
 export function compositionIssues(deck,usable,{intent='', palette, noImagery=false}={}) {
@@ -325,7 +361,7 @@ export function compositionIssues(deck,usable,{intent='', palette, noImagery=fal
     }
     if(noImagery)continue;
     // A substantial data plot is itself the subject. Small decorations cannot exempt a page.
-    if(slide.elements.some((e,i)=>e.type==='chart' && e.chartTheme && (e.opacity??1)>.5 && e.series?.some(s=>s.values?.length) &&
+    if(pitchTable(slide,deck.theme) || evidenceRow(slide,deck.theme,fp,usable) || slide.elements.some((e,i)=>e.type==='chart' && e.chartTheme && (e.opacity??1)>.5 && e.series?.some(s=>s.values?.length) &&
       !covered(slide,i) &&
       Math.max(0,Math.min(e.x+e.w,1280)-Math.max(e.x,0))*Math.max(0,Math.min(e.y+e.h,720)-Math.max(e.y,0))>=1280*720*.28)){
       previous=false;previousPage=slide;continue;

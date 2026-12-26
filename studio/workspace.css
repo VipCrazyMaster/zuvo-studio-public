@@ -26,9 +26,18 @@
 .proj-menu .menu-action{width:32px;height:32px;display:grid;place-items:center;flex:none;color:var(--dim);border-radius:6px}
 .proj-menu .menu-action:hover,.proj-menu .menu-action:focus-visible,.btn.project-trash {color:#ffaaa8;background:#d5484924}
 .project-confirm-name{overflow-wrap:anywhere;margin:12px 0;font-weight:600}
+.sheet-card:has(.trash-scroll){width:min(570px,94vw)}
 .trash-scroll{max-height:55vh;overflow:auto}
 .trash-item{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
-.trash-item b{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trash-item>div{min-width:0;flex:1}
+.trash-item b,.trash-item small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trash-item small{margin-top:3px}
+.trash-item button,.trash-item span{flex:none}
+@media(max-width:500px){
+  .trash-item{flex-wrap:wrap;gap:7px}
+  .trash-item>div{flex-basis:100%}
+  .trash-item span{margin-right:auto}
+}
 .top .title-input {color:#dce0ec;min-width:56px}
 #commands {font-size:11px;font-weight:500;letter-spacing:.05em;color:var(--dim);background:transparent}
 .top .btn,.lang-switch,.btn,.composer-box,.sheet-card,.thumb .frame {transition:background .14s,color .14s,box-shadow .14s}
@@ -58,7 +67,6 @@
 #insertBar {left:50%;transform:translateX(-50%);top:14px;gap:2px;padding:4px}
 #insertBar button {color:#ced2e2;white-space:nowrap}
 #insertBar button:hover,#timelineToggle:hover {background:#37384b;color:white}
-#insertBar button::after {font-size:12px}
 .timeline-dock {position:absolute;left:16px;bottom:14px;z-index:6}
 #timelineToggle {display:flex;align-items:center;gap:8px;padding:0 12px;height:34px;font-size:12px;color:#d5d8ee}
 #timelineToggle b {color:#d2caff;background:#a08afa23;border-radius:5px;padding:1px 6px}
@@ -167,15 +175,11 @@
 .import-summary.partial progress {accent-color:#eac575}
 .imp-page-row>div {display:flex;justify-content:space-between}
 .imp-page-row b {font-weight:500;color:var(--dim)}
-@media(min-width:1250px) {
-  #insertBar button {display:flex;gap:6px;width:auto;padding:0 11px}
-  :lang(zh-CN) #insertBar [data-ins=text]::after {content:'文字'}
-  :lang(zh-CN) #insertBar [data-ins=video]::after {content:'视频'}
-  :lang(zh-CN) #insertBar [data-ins=image]::after {content:'图片'}
-  :lang(zh-CN) #insertBar [data-ins=shape]::after {content:'形状'}
-  :lang(zh-CN) #insertBar [data-ins=bg]::after {content:'背景'}
+@media(max-width:1280px) {
+  #insertBar button {gap:4px;padding-inline:6px}
 }
 @media(max-width:1180px) {
+  .canvas:not(.is-empty) #insertBar button > :is(.ic,.type-icon,.ct-glyph) {display:none}
   #commands {display:none}
   .top #projName{max-width:17vw}
   .top {padding:0 9px}
@@ -187,6 +191,11 @@
   #insertBar {gap:0}
   .composer {padding:8px 10px}
   .cx-logo {display:none}
+}
+@media(max-width:880px) {
+  #app:not(.no-project) .canvas:not(.is-empty) #insertBar {display:grid;grid-template-columns:repeat(4,max-content)}
+  #insertBar button {justify-content:center}
+  #insertBar .vsep {display:none}
 }
 @media(max-width:730px) {
   #app,#app.panel-collapsed {grid-template-columns:86px minmax(0,1fr)}
@@ -354,7 +363,6 @@
 .pv-item small {color:var(--dim)}
 
 .ct-glyph {font:24px 'Ma Shan Zheng',serif;color:#f4d5a3}
-@media(min-width:1410px){:lang(zh-CN) #insertBar [data-ins=cover]::after {content:'题字'}}
 .sheet-card:has(.ct-editor) {width:min(1340px,96vw);max-height:95vh;padding:0}
 .ct-editor header {display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--line)}
 .ct-editor h2 {margin:0}

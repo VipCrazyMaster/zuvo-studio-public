@@ -155,8 +155,8 @@ export function renderConnection(ts) {
       const end = $('[data-session]', more);
       if (end) end.onclick = () => changeConnection('disconnect');
     } else {
-      more.innerHTML = (dsh ? '<p>自动发现桌面版和 CLI。也可在已配置 MCP 的 DSH 会话里发送连接指令。</p>' : '<p>也可以在 Codex 桌面端发送连接指令。</p>') + wakeHtml();
-      bindWake(more);
+      more.innerHTML = dsh ? '<p>使用 DeepSeek Harness 桌面登录账号。API Key 在单独入口使用。</p>' : '<p>也可以在 Codex 桌面端发送连接指令。</p>' + wakeHtml();
+      if(!dsh)bindWake(more);
     }
   };
   if (wasFocused) (command || options)?.focus({ preventScroll: true });

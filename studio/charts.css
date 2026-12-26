@@ -314,22 +314,6 @@
 .charts [role='status'].error {
   color: #ffb699;
 }
-@media (min-width: 1470px) {
-  #insertBar button[data-ins='chart'] {
-    display: flex;
-    gap: 5px;
-    align-items: center;
-    justify-content: center;
-    width: auto;
-    padding: 0 8px;
-  }
-  #insertBar [data-ins='chart']::after {
-    content: '图表';
-  }
-  html[lang='en'] #insertBar [data-ins='chart']::after {
-    content: 'Charts';
-  }
-}
 @media (max-width: 800px) {
   .chart-space {
     display: block;

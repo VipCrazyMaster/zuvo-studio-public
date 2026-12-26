@@ -3,6 +3,7 @@
 // pictures, tables and native charts. Nothing is rasterised.
 
 import fs from 'node:fs';
+import { tableCell } from '../../studio/table-style.js';
 import {randomUUID} from 'node:crypto';
 import PptxGenJSModule from 'pptxgenjs';
 import JSZip from 'jszip';
@@ -210,13 +211,18 @@ export async function exportPptx(deck, { resolveAsset, workspaceFonts, asPackage
         }
         case 'table': {
           const fs_ = PT(el.fontSize || 16);
-          const rows = el.rows.map((r, ri) => r.map((c) => ({
-            text: c,
-            options: ri === 0 && el.header !== false
-              ? { bold: true, color: el.headerColor || 'FFFFFF', fill: { color: el.headerFill || theme.colors.primary } }
-              : { color: el.color || theme.colors.text },
-          })));
+          const rows = el.rows.map((r, ri) => r.map((text,ci) => {
+            const paint=tableCell(el,theme,ri,ci);
+            if (paint) return {text,options:{
+              color:paint.color,fill:{color:paint.background},align:paint.align,bold:paint.bold,
+              border:[{type:'none'},{type:'none'},{type:'solid',pt:paint.weight,color:paint.rule},{type:'none'}]
+            }};
+            return { text, options:ri===0 && el.header!==false
+              ? { bold:true, color:el.headerColor || 'FFFFFF',fill:{color:el.headerFill || theme.colors.primary} }
+              : {color:el.color || theme.colors.text} };
+          }));
           const o = { ...box, objectName, fontSize: fs_, fontFace: el.fontFace || theme.fontFace, border: { type: 'solid', pt: 0.75, color: el.borderColor || 'D0D7DE' }, valign: 'middle', margin: 4 };
+          if (el.tableStyle && el.tableStyle!=='grid') o.margin=[3,6.75,3,6.75];
           if (el.colW) o.colW = el.colW.map(IN);
           slide.addTable(rows, o);
           break;

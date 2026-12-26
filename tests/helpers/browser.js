@@ -39,8 +39,21 @@ export async function launchBrowser({ width = 1440, height = 900 } = {}) {
     proc.stderr.on('data', (d) => { buf += d; const m = buf.match(/DevTools listening on ws:\/\/[^:]+:(\d+)\//); if (m) { clearTimeout(t); resolve(+m[1]); } });
     proc.on('exit', () => { clearTimeout(t); reject(new Error(`Chromium exited: ${buf.slice(-400)}`)); });
   });
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  // Chromium may expose its debugging port before it creates the first tab.
+  let endpoint;
+  try {
+    for (let n=0; n<50 && proc.exitCode===null; n++) {
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`,{signal:AbortSignal.timeout(3000)})).json();
+      endpoint = targets.find(t=>t.type==='page')?.webSocketDebuggerUrl;
+      if (endpoint) break;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    if (!endpoint) throw new Error('Browser did not expose a page target');
+  } catch (err) {
+    if (proc.exitCode===null) proc.kill();
+    throw err;
+  }
+  const ws = new WebSocket(endpoint);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let seq = 0; const waiting = new Map(), listeners = [];
   ws.onmessage = (m) => {

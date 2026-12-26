@@ -8,6 +8,7 @@ import { gotoSlide } from './actions.js';
 import { translate } from './locale.js';
 import { renderSlide } from './render.js';
 import { familyOf } from './fonts.js';
+import { competitionStudy } from './competition-pages.js';
 import { directionOrder, directionPages } from './direction-pages.js';
 
 const categories = [
@@ -238,21 +239,24 @@ function frame(box, url, { manual = false, viewer, playback } = {}) {
 async function insertPage(page, button, close) {
   const project = S.projectId, store = S.store, after = S.slideId;
   const slide = uid('s'), elements = structuredClone(page.elements);
+  const imported = new Map();
   button.disabled = true;
   try {
     for (const el of elements) {
       if (el.type !== 'image') continue;
+      if(imported.has(el.src)){el.src=imported.get(el.src);continue;}
       const data = await api('/showcase/' + el.src);
       if (!button.isConnected || button.closest('[hidden]') || S.store !== store) return;
       const saved = await api(`/projects/${project}/assets?name=${el.src}`, {
         method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: data,
       });
+      imported.set(el.src,saved.src);
       el.src = saved.src;
     }
     if (!button.isConnected || S.store !== store || S.slideId !== after) return;
     store.commit([
       { op: 'add_slide', slide_id: slide, index: slideIndex() + 1, title: page.title, background: page.background },
-      ...elements.map(el => ({ op: 'add_element', slide_id: slide, element: { ...el, id: slide + '_' + el.id } })),
+      ...elements.map(el => ({ op: 'add_element', slide_id: slide, element: { ...el, id: slide + '_' + el.id, ...(el.group?{group:slide+'_'+el.group}:{}) } })),
     ], '插入示例页 · ' + page.title);
     gotoSlide(slide);
     close();
@@ -266,6 +270,14 @@ function favorites(){
   try{return new Set(JSON.parse(localStorage.getItem(favKey)||'[]'))}catch{return new Set()}
 }
 
+export function togglePitchMode() {
+  if (!S.store) return;
+  const enabled = !current().competition;
+  S.store.commit([{op:'set_deck', props:{theme:{competition:enabled || null}}}],
+    enabled ? '启用国赛路演' : '关闭国赛路演');
+  toast(enabled ? '国赛路演已启用，仅对当前文稿生效。' : '已关闭国赛路演。', {kind:'ok'});
+}
+
 export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {}) {
   const liked=favorites();
   let onlyLiked=false, accepted=false;
@@ -276,6 +288,7 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
     accepted=true; close();
     story({theme,copy,media,note,target,...selectStudy(item,sample,part)});
   }
+  let reference;
   let cat = 'all', hover, timer, recipes, directions, selected, variant = 0, scrollTop = 0;
   let order = [], scene, cityDeck;
   // Render the three existing stages from the original editable deck. A
@@ -361,6 +374,11 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
   const currentIndex = () => order.findIndex(entry => entry.item === selected &&
     (tab !== 'motion' || entry.variant === variant && entry.scene === scene));
   function move(delta) {
+    if(selected?.localReference){
+      const next=variant+delta;
+      if(selected.pages[next]){variant=next;showDetail();}
+      return;
+    }
     const entry = order[currentIndex() + delta];
     if (!entry) return;
     selected = entry.item;
@@ -416,6 +434,10 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
     target?.scrollIntoView({block:'nearest'});
     selected = null;
   }
+  function toggleCompetition() {
+    togglePitchMode();
+    refresh();
+  }
   function refresh() {
     if (!lib.isConnected) return;
     const top = body.scrollTop;
@@ -423,6 +445,11 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
     if (!selected) { body.scrollTop = top; return; }
     const pick = $('[data-pick]', detail), use = $('[data-use]', detail);
     if (pick) pick.textContent = selected.id === current().motion_recipe ? '取消默认动画' : '设为默认动画';
+    if (selected.id === 'competition') {
+      const toggle = $('[data-contest]', detail);
+      toggle.textContent = current().competition ? '关闭国赛路演' : '启用国赛路演';
+      toggle.setAttribute('aria-pressed', !!current().competition);
+    }
     if (use) { use.textContent = '正在使用'; use.disabled = true; }
     const art = $('.lib-page', detail);
     if (art) observer.observe(art);
@@ -438,7 +465,7 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
     const query = search.value.trim().toLowerCase();
     const hits = motion ? recipes.filter(r => (cat === 'all' || cat === r.category || cat==='new' && r.studies.some(s=>premieres.includes(s.id))) &&
       [r.title,translate(r.title),r.id,r.summary,...r.tutorials,...(r.page_types||[]).map(k=>uses[k]||k), ...(r.studies.some(s=>s.id==='t041')?cityScenes.map(x=>x.label):[]), ...(r.studies || []).flatMap(v => [v.name, translate(v.name), studyNotes[v.id]?.[0]]), captions[+r.tutorials[0]?.slice(1)]].join(' ').toLowerCase().includes(query))
-      : directions.filter(d => [d.name, d.id, d.zh, ...Object.values(d.f).flatMap(f => [f, familyOf(f)?.label])].join(' ').toLowerCase().includes(query));
+      : directions.filter(d => [d.name, d.id, d.zh, ...(d.id === 'competition' ? ['创新赛 竞赛 创赛 大创 互联网+ 商业计划书 startup challenge cup'] : []), ...Object.values(d.f).flatMap(f => [f, familyOf(f)?.label])].join(' ').toLowerCase().includes(query));
     let cards = hits.flatMap(item=>{
       const variant=motion?matchVariant(item):0;
       const sample=item.studies?.[variant];
@@ -463,7 +490,21 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
     filters.innerHTML = motion ?
       `<div class="anim-cats">${categories.map(([k, label]) => `<button data-cat="${k}" aria-pressed="${k === cat}">${label}</button>`).join('')}</div>
        ${chosen ? `<button class="lib-reset" data-clear title="取消默认动画">默认 · ${esc(title(chosen))} ×</button>` : ''}` :
-      '<span>选择方向可更新文稿的字体和配色，也可以单独插入示例页。</span>';
+      '<button type="button" class="lib-saved" data-contest>国赛路演</button><span>可与任意风格搭配，启用后按项目材料编排。</span>';
+    if (!motion) {
+      const toggle = $('[data-contest]', filters);
+      toggle.textContent = current().competition ? '国赛路演已开启' : '启用国赛路演';
+      toggle.setAttribute('aria-pressed', !!current().competition);
+      if(reference){
+        const open=document.createElement('button');
+        open.className='lib-saved';
+        open.type='button';open.dataset.original='';
+        open.textContent='原作参考 · '+reference.title+' · '+reference.pages.length;
+        open.onclick=()=>{scrollTop=body.scrollTop; selected=reference;variant=0;showDetail();};
+        toggle.after(open);
+      }
+      toggle.onclick = () => { toggleCompetition(); $('[data-contest]', filters).focus(); };
+    }
     const count = motion ? hits.reduce((total, r) => total + r.studies.length, 0) : 0;
     const basic = motion ? hits.filter(r => !r.studies.length).length : 0;
     if(motion){
@@ -485,7 +526,7 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
     for (const {item,variant:choice,scene:part} of cards) {
       const t = item.tutorials?.[0], first = item.studies?.[choice];
       const name = motion ? part?.label || first?.name || title(item) : item.name.split(' ')[0];
-      const on = item.id === (motion ? current().motion_recipe : current().direction);
+      const on = item.id === 'competition' ? !!current().competition : item.id === (motion ? current().motion_recipe : current().direction);
       const card = document.createElement('button');
       card.className = 'lib-card' + (on ? ' on' : '');
       card.dataset.key = item.id;
@@ -493,7 +534,7 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
       if (part) card.dataset.scene=String(part.page);
       const curated=motion && !query && featuredStudies.includes(first?.id);
       if (curated) card.classList.add('lib-featured');
-      const sub = motion ? studyNotes[first?.id]?.[0] || captions[+t?.slice(1)] || title(item) : item.name.split(' ').slice(1).join(' ');
+      const sub = motion ? studyNotes[first?.id]?.[0] || captions[+t?.slice(1)] || title(item) : item.id === 'competition' ? '稻尺 · 四张示例页' : item.name.split(' ').slice(1).join(' ');
       card.innerHTML = `<div class="lib-art"></div>
         <div class="lib-cap"><b>${esc(name)}</b><span>${esc(sub)}</span>
         ${on ? '<small>已选</small>' : motion ? `<small>${esc(t)}</small>` :
@@ -546,20 +587,41 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
   function showDetail() {
     stop();
     const item = selected, motion = tab === 'motion';
+    if(item.localReference){
+      body.hidden=filters.hidden=search.parentElement.hidden=true;
+      detail.hidden=false;
+      const current=item.pages[variant];
+      detail.innerHTML=`<div class="lib-tools">
+        <button class="btn" data-back>${icon(glyph.prev)}<span>返回设计库</span><span>退出全屏</span></button>
+        <b class="lib-now" data-user>${esc(item.title)}</b>
+        <div class="lib-nav">${tool('prev','上一页')}<select data-reference-page aria-label="原作页码">
+        ${item.pages.map((name,i)=>`<option value="${i}" ${i===variant?'selected':''}>${i+1} / ${item.pages.length}　${esc(name)}</option>`).join('')}
+        </select>${tool('next','下一页')}</div></div>
+        <div class="lib-viewer" tabindex="-1"><div class="lib-screen"><div class="lib-art"><img src="/api/refs/pitch/img/original/${String(variant+1).padStart(2,'0')}.png?token=${encodeURIComponent(TOKEN)}" alt="${esc(current)}"></div></div></div>
+        <div class="lib-meta"><section><h3 data-user>${esc(current)}</h3><p>本机原作 · 仅供视觉参考</p></section></div>`;
+      $('[data-back]',detail).onclick=()=>shortcut('Escape');
+      $('[data-prev]',detail).disabled=variant===0;
+      $('[data-next]',detail).disabled=variant===item.pages.length-1;
+      $('[data-prev]',detail).onclick=()=>move(-1);
+      $('[data-next]',detail).onclick=()=>move(1);
+      $('[data-reference-page]',detail).onchange=e=>{variant=Number(e.target.value);showDetail();};
+      $('.lib-viewer',detail).focus({preventScroll:true});
+      return;
+    }
     const prior = $('.lib-art', detail);
     if (prior) observer.unobserve(prior);
     body.hidden = filters.hidden = search.parentElement.hidden = true;
     detail.hidden = false;
     const choices = motion ? item.studies || [] : item.pages;
     const sample = choices[variant];
-    const on = item.id === (motion ? current().motion_recipe : current().direction);
+    const on = item.id === 'competition' ? !!current().competition : item.id === (motion ? current().motion_recipe : current().direction);
     const isType = typeOnly.has(item.id);
     const note = studyNotes[sample?.id];
     const desc = motion ? note?.[1] || ({
       't042': '让东京的天空先动起来。等视线落到天际线，再淡入题名和旁白，留出读完最后一句的时间。',
     }[sample?.id] || item.summary) : item.zh;
     const src = motion && playUrl(item, sample,false,scene);
-    const fonts = motion ? '' : ['heading', 'body', 'numeral'].map((role, i) => {
+    const fonts = item.id === 'competition' ? '示例页可单独插入。开启或关闭都不会改写已有页面。' : motion ? '' : ['heading', 'body', 'numeral'].map((role, i) => {
       const face = item.theme.type[role].face;
       return ['标题', '正文', '数字'][i] + '　' + (familyOf(face)?.label || face);
     }).join('　 · 　');
@@ -567,7 +629,7 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
     detail.innerHTML = `<div class="lib-tools"><button class="btn" data-back>${icon(glyph.prev)}<span>返回设计库</span><span>退出全屏</span></button>
         ${motion && choices.length < 2 ? `<b class="lib-now">${esc(scene?.label || sample?.name || title(item))}</b>` : ''}
         <div class="lib-variants">${choices.length > 1 ? choices.map((s,i) =>
-          `<button aria-pressed="${variant === i}" data-variant="${i}">${esc(motion ? s.name : i ? '内容页' : '封面')}</button>`).join('') : ''}</div>
+          `<button aria-pressed="${variant === i}" data-variant="${i}">${esc(motion ? s.name : s.tab || (i ? '内容页' : '封面'))}</button>`).join('') : ''}</div>
         <div class="lib-nav">${tool('prev','上一个作品')}<span>${at + 1} / ${order.length}</span>${tool('next','下一个作品')}</div>
       </div>
       <div class="lib-viewer" tabindex="-1"><div class="lib-screen"><div class="lib-art"></div></div>${src ? transport : ''}</div>
@@ -577,6 +639,7 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
         <p class="dim">${esc(motion ? [...new Set((item.page_types || []).map(k => uses[k] || k))].join('　·　') : fonts)}</p>
       </section><div class="lib-actions">${motion ?
         `${isType ? '' : `<button class="btn" data-pick>${on ? '取消默认动画' : '设为默认动画'}</button>`}<button class="btn primary" data-ask>用我的内容编排</button>` :
+        item.id === 'competition' ? `<button class="btn" data-insert>插入此页</button><button class="btn primary" data-contest aria-pressed="${on}">${on?'关闭国赛路演':'启用国赛路演'}</button>` :
         `<button class="btn" data-insert>插入此页</button><button class="btn primary" data-use ${on ? 'disabled' : ''}>${on ? '正在使用' : '应用此方向'}</button>`}
       </div></div>`;
     const box = $('.lib-art', detail);
@@ -618,6 +681,10 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
       pageIn(box, sample, item);
       const insert = $('[data-insert]', detail);
       insert.onclick = () => insertPage(sample, insert, close);
+      if (item.id === 'competition') {
+        $('[data-contest]', detail).onclick = toggleCompetition;
+        return;
+      }
       $('[data-use]', detail).onclick = () => {
         S.store.commit([{ op: 'set_deck', props: { theme: { ...item.theme, direction: item.id } } }], '切换风格 · ' + item.name);
         toast('已更新主题配色和字体，单独设置过的元素保留原样。', { kind: 'ok' });
@@ -653,6 +720,14 @@ export function openLibrary(tab = 'motion', {draft, query:initialQuery=''} = {})
       recipes = list.recipes.sort((a,b) => rank(a) - rank(b));
       directions = directionOrder.map(id => catalog.directions[id]).filter(Boolean)
         .map(d => ({ ...d, pages: directionPages(d) }));
+      directions.unshift(competitionStudy());
+      const local=await api('/refs/pitch').catch(()=>null);
+      if(!lib.isConnected)return;
+      const meta=local?.meta;
+      if(typeof meta?.title==='string'&&Array.isArray(meta.pages)&&meta.pages.length&&
+         meta.pages.length<100&&meta.pages.every(name=>typeof name==='string')){
+        reference={localReference:true,title:meta.title,pages:meta.pages};
+      }
       draw();
     } catch (e) {
       body.innerHTML = `<p class="dim">${esc(e.message)}</p><button class="btn">重新加载</button>`;

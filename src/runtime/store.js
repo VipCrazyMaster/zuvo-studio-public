@@ -434,7 +434,7 @@ export class Project extends EventEmitter {
         ? { kind: 'deck', note: this.deck.slides.length ? 'The user authorised the whole deck: you may add, delete, reorder and edit any slide.' : 'The deck is empty and the user authorised the whole deck: create the slides (add_slide) and build them.' }
         : { kind: 'slides', slide_ids: sc.slide_ids, note: 'The user authorised these slides: edit them, add new slides (they join the scope), reorder or delete the listed ones. Other slides are read-only.' },
       theme: clone(this.deck.theme),
-      ...(job.first_draft ? { creation: creativeBrief(job, referenceRecipe(job.animation_brief,this.deck)) } : {}),
+      ...(job.first_draft ? { creation: creativeBrief(job, referenceRecipe(job.animation_brief,this.deck), this.deck.theme) } : {}),
       outline,
       ...(full.length ? { slides: full } : {}),
       read_more: 'Call zppt_get_deck for the full document of any slide.',
@@ -446,7 +446,7 @@ export class Project extends EventEmitter {
     };
   }
 
-  createJob({ instruction, slide_id, element_ids = [], slide_ids = null, scope_kind = null, region = null, mode = 'queue', thread = null, routing = null, attachments = null, material_ref = null, animation_brief = null }) {
+  createJob({ instruction, slide_id, element_ids = [], slide_ids = null, scope_kind = null, region = null, mode = 'queue', thread = null, routing = null, attachments = null, material_ref = null, animation_brief = null }, {studio=false}={}) {
     if(this.trashed)throw new RuntimeError('NOT_FOUND','文稿已移至最近删除。');
     const atts = this.attachments.forJob(attachments);
     if (material_ref) this.materials.ensure(material_ref);
@@ -488,6 +488,7 @@ export class Project extends EventEmitter {
     if (job.routing.mode === 'manual' && job.routing.target_agent_id === 'deepseek-harness' && !job.routing.target_session_id) {
       const session = this.dsh;
       if (session?.changing) throw new RuntimeError('BUSY', '正在切换 DeepSeek 模型，请稍后再试。');
+      if(studio || session && !session.closed)job.dsh_account_only=true;
       job.dsh_model = { requested: !session?.closed && session?.selection || { mode:'default', model:null, effort:null } };
     }
     for (const a of atts) this.attachments.link(a.id, job.id);
@@ -572,7 +573,7 @@ export class Project extends EventEmitter {
   }
 
   /** User-initiated change of routing (the only way a manual job changes hands). */
-  rerouteJob(jobId, routing, actor) {
+  rerouteJob(jobId, routing, actor, {studio=false}={}) {
     const job = this.jobs.find((j) => j.id === jobId);
     if (!job) throw new RuntimeError('NOT_FOUND', `job ${jobId} not found in project ${this.id}`);
     if (actor?.kind !== 'human') throw new RuntimeError('FORBIDDEN', 'only the user can change who a job is routed to (actor.kind must be "human")');
@@ -583,6 +584,8 @@ export class Project extends EventEmitter {
     const keep = ['task_type', 'required_capabilities', 'required_skills', 'priority', 'lease_sec'];
     const merged = { ...Object.fromEntries(keep.filter((k) => from[k] !== undefined && from.mode !== 'any').map((k) => [k, from[k]])), ...(routing || {}) };
     job.routing = normalizeRouting(merged);
+    if(studio && job.routing.target_agent_id==='deepseek-harness' && !job.routing.target_session_id)
+      job.dsh_account_only=true;
     job.reroutes = [...(job.reroutes || []), { at: new Date(this.registry.now()).toISOString(), by: actor.id || 'human', from: { mode: from.mode, target_agent_id: from.target_agent_id || null }, to: { mode: job.routing.mode, target_agent_id: job.routing.target_agent_id || null } }];
     job.assignment = null;
     this._route(job, { silent: true });
@@ -594,7 +597,7 @@ export class Project extends EventEmitter {
 
   _canClaim(job, agent_id, session_id) {
     // A desktop listener cannot apply Studio's explicit per-turn overrides.
-    if (job.dsh_model?.requested.mode === 'manual' && job.routing?.target_agent_id === 'deepseek-harness' &&
+    if ((job.dsh_account_only || job.dsh_model?.requested.mode === 'manual') && job.routing?.target_agent_id === 'deepseek-harness' && !job.routing.target_session_id &&
         (!this.dsh || this.dsh.closed || this.dsh.session !== session_id)) return false;
     if (job.codex_model?.requested.mode === 'manual' && job.routing?.target_agent_id === 'codex' &&
         (!this.codex || this.codex.closed || this.codex.session !== session_id)) return false;
@@ -973,7 +976,7 @@ export class Project extends EventEmitter {
     if (job) { job.design_plan_id = plan.id; this._persistJobs(); }
     this._meta('design', { plan: this.design.receipt(plan) });
     return { plan_id: plan.id, ...this.design.receipt(plan),
-      ...(job?.first_draft ? { creation: creativeBrief(job, referenceRecipe(job.animation_brief,this.deck)) } : {}) };
+      ...(job?.first_draft ? { creation: creativeBrief(job, referenceRecipe(job.animation_brief,this.deck), this.deck.theme) } : {}) };
   }
   // One animation from the tutorials by default (task book §7.1): a deck the user gave an
   // animation to uses it; a new deck without one picks one motion / transition recipe.
@@ -1345,7 +1348,7 @@ export class Store {
     const p=this.get(id);
     if(p.deck.revision!==revision)throw new RuntimeError('STALE_REVISION','文稿已更新，请重新打开项目菜单后再确认。');
     if(p.jobs.some(j=>JOB_ACTIVE.has(j.status)))throw new RuntimeError('JOB_ACTIVE','请先完成或取消此文稿正在进行的任务。');
-    const mark={id,title:p.deck.title,slides:p.deck.slides.length,deleted:Date.now(),key:crypto.randomUUID()};
+    const mark={id,title:p.deck.title,slides:p.deck.slides.length,revision,deleted:Date.now(),key:crypto.randomUUID()};
     atomicWrite(path.join(dir,TRASH_MARK),JSON.stringify(mark));
     p.trashed=true;
     this.projects.delete(id);
@@ -1372,6 +1375,56 @@ export class Store {
     if(!fs.lstatSync(path.join(dir,'deck.json'),{throwIfNoEntry:false})?.isFile())
       throw new RuntimeError('NOT_FOUND','无法找到原始文稿。');
     fs.unlinkSync(path.join(dir,TRASH_MARK));
+    return {id};
+  }
+  purge(id,key) {
+    // This server owns the only writer. Keep validation and the move synchronous
+    // so a concurrent restore or a new deck using the same id can never be purged.
+    const stale=()=>new RuntimeError('NOT_FOUND','删除记录已失效，请刷新。');
+    if(typeof id!=='string'||!PROJECT_ID_RE.test(id)||this.projects.has(id)||
+        typeof key!=='string'||!key)throw stale();
+    const root=fs.realpathSync.native(this.root);
+    const dir=path.join(root,id);
+    const stat=f=>fs.lstatSync(f,{throwIfNoEntry:false});
+    const entry=stat(dir);
+    if(!entry?.isDirectory()||fs.realpathSync.native(dir)!==dir||stat(path.join(dir,PREVIEW_MARK)))throw stale();
+    const read=(folder,name)=>{
+      const file=path.join(folder,name);
+      if(!stat(file)?.isFile())throw stale();
+      try{return JSON.parse(fs.readFileSync(file,'utf8'));}
+      catch{throw stale();}
+    };
+    const mark=read(dir,TRASH_MARK);
+    if(mark?.id!==id||mark.key!==key||!Number.isSafeInteger(mark.deleted))throw stale();
+    const deck=read(dir,'deck.json');
+    // Older trash records have no revision. They still require an exact deletion key.
+    if(deck?.id!==id||deck.title!==mark.title||!Array.isArray(deck.slides)||deck.slides.length!==mark.slides||
+        (mark.revision!==undefined&&deck.revision!==mark.revision))throw stale();
+    const staged=path.join(root,'.purge-'+crypto.randomUUID());
+    let moved=false;
+    try{
+      // Never traverse a linked material directory, junction or symbolic link.
+      const pending=[dir];
+      while(pending.length){
+        const folder=pending.pop();
+        for(const child of fs.readdirSync(folder,{withFileTypes:true})){
+          if(child.isDirectory())pending.push(path.join(folder,child.name));
+          else if(!child.isFile())throw new RuntimeError('FORBIDDEN','文稿目录包含链接或特殊文件，已停止删除。');
+        }
+      }
+      fs.renameSync(dir,staged);
+      moved=true;
+      const actual=stat(staged);
+      if(!actual?.isDirectory()||actual.dev!==entry.dev||actual.ino!==entry.ino||
+          fs.realpathSync.native(staged)!==staged||read(staged,TRASH_MARK)?.key!==key)throw stale();
+      fs.rmSync(staged,{recursive:true,maxRetries:2});
+    }catch(err){
+      if(moved&&!stat(dir)&&stat(path.join(staged,TRASH_MARK))?.isFile()){
+        try{fs.renameSync(staged,dir);}catch{ /* leave the remainder isolated */ }
+      }
+      if(err instanceof RuntimeError)throw err;
+      throw new RuntimeError('LOCKED','未能彻底删除，请关闭占用文稿的程序后重试。');
+    }
     return {id};
   }
   list() {

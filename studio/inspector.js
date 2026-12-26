@@ -1,6 +1,7 @@
 // Design inspector. The panel is rebuilt only when *what* is selected changes;
 // otherwise each field syncs its value in place, so typing, scrubbing and the
 // agent's live edits never fight over the same input.
+import { tableStyles } from './table-style.js';
 import { transitions } from './office-transitions.js';
 import { nativeWindow,saveDownload } from './save.js';
 import { officeByKey } from './office-presets.js';
@@ -300,6 +301,17 @@ function elementPanel(id) {
   head.appendChild(nameWrap);
   out.push(head);
 
+  if(e0.type==='table'){
+    const change = props => { if(!el().locked)set(props); };
+    const cols = e0.rows[0].map((label,i)=>({v:String(i),text:(i+1)+' · '+label.slice(0,18)}));
+    out.push(section('表格',
+      select('表格样式',Object.entries(tableStyles).map(([v,text])=>({v,text})),
+        ()=>el().tableStyle||'grid',v=>change({tableStyle:v})),
+      select('强调列',cols,()=>String(el().emphasisColumn??cols.length-1),v=>change({tableStyle:'comparison',emphasisColumn:Number(v)})),
+      color('表格主色',()=>el().headerFill||view().theme.colors.primary,v=>change({headerFill:v})),
+      num('字号',()=>el().fontSize||16,v=>change({fontSize:v}),{min:6,max:100})
+    ));
+  }
   if(e0.type==='chart'){
     const edit=bgBtn('编辑图表与数据',()=>openCharts(el()));
     syncers.push(()=>{edit.disabled=!!el().locked});

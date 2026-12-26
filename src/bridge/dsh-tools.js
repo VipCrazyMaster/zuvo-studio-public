@@ -5,13 +5,15 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { projectTools } from './project-tools.js';
+import { study, studyTool, reviewStatus, pitchAdvice } from './dsh-pitch.js';
 import { DSH } from './dsh-acp.js';
 
 // A short-lived, independently authorized loopback MCP endpoint. The Studio
 // token and the general project API never enter the harness's environment.
-export async function serveDshTools(info, project, owner, onCall) {
+export async function serveDshTools(info, project, owner, onCall, home) {
   const studio = await projectTools(info,project,owner,{agent_id:DSH,name:'DeepSeek Harness'});
   const tools=studio.definitions.map(({type,...tool})=>tool);
+  tools.push(studyTool);
   const auth='Bearer '+crypto.randomBytes(32).toString('hex');
   const listener=http.createServer(async(req,res)=>{
     if (req.headers.host!=='127.0.0.1:'+listener.address()?.port || req.headers.origin ||
@@ -23,7 +25,31 @@ export async function serveDshTools(info, project, owner, onCall) {
       const a=owner();
       if(!a||a.cancelled)return {isError:true,content:[{type:'text',text:'No active Studio turn.'}]};
       onCall(params.name);
-      const result=await studio.invoke({tool:params.name,arguments:params.arguments||{},threadId:a.thread,turnId:a.turn});
+      const args=params.arguments||{};
+      const job=project.jobs.find(j=>j.id===a.job && j.lease?.agent_id===DSH && j.lease.session_id===a.session);
+      if(!job)return {isError:true,content:[{type:'text',text:'No active project request.'}]};
+      if(params.name===studyTool.name){
+        if(!a.pitch)return {isError:true,content:[{type:'text',text:'仅适用于竞赛制作任务。'}]};
+        try{
+          const content=await study(home,args,job.animation_brief?.media==='local');
+          if(owner()!==a||a.cancelled)throw Error();
+          return {content};
+        }catch{return {isError:true,content:[{type:'text',text:'原作参考暂不可用，请继续用内置 pitch- 版式和本项目资料。'}]}}
+      }
+      if(params.name==='zppt_update_job'&&args.status==='completed'){
+        const missing=reviewStatus(project,a);
+        if(missing.length)return {isError:true,content:[{type:'text',text:missing.join(' ')}]};
+      }
+      const revision=project.deck.revision;
+      const result=await studio.invoke({tool:params.name,arguments:args,threadId:a.thread,turnId:a.turn});
+      if(a.pitch && result.success && owner()===a && revision===project.deck.revision) {
+        if(params.name==='zppt_render_slide' && result.contentItems.some(c=>c.type==='inputImage'))a.renders.set(args.slide_id,revision);
+        if(params.name==='zppt_validate'){
+          a.validated=revision;
+          const advice=pitchAdvice(project);
+          if(advice.length)result.contentItems.push({type:'inputText',text:advice.join('\n')});
+        }
+      }
       // ACP has no steering RPC. Include fresh feedback with the next tool
       // response, as well as making it available through zppt_live_status.
       const feedback=project.jobs.find(job=>job.id===a.job)?.pending_feedback;

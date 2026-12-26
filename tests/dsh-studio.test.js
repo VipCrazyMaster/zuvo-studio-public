@@ -10,10 +10,14 @@ import { client } from '../src/client.js';
 import { catalog, DSH, findHarness, harnessOptions } from '../src/bridge/dsh-acp.js';
 import { launchBrowser } from './helpers/browser.js';
 
-function options(model='one',effort='low') {
+const modelId = name=>JSON.stringify(['deepseek-account',name]);
+const one = modelId('deepseek-flash'), two = modelId('deepseek-v4-pro');
+const apiKey = JSON.stringify(['deepseek-official','deepseek-v4-flash']);
+function options(model=one,effort='low') {
   return [
     {id:'model',currentValue:model,options:[
-      {group:'sample',options:[{value:'one',name:'Model One'},{value:'two',name:'Model Two'}]}]},
+      {group:'deepseek-account',options:[{value:one,name:'Model One'},{value:two,name:'Model Two'}]},
+      {group:'deepseek-official',options:[{value:apiKey,name:'DeepSeek Flash'}]}]},
     {id:'reasoning_effort',currentValue:effort,options:['low','high'].map(value=>({value}))}
   ];
 }
@@ -77,7 +81,7 @@ test('ACP catalog and process setup keep login with Harness and tools inside Stu
   const {home}=await create(t);
   assert.equal(await findHarness({ZUVO_DSH_EXE:'relative.exe'}),null);
   const state=catalog(options());
-  assert.deepEqual(state.items.map(m=>m.provider),['sample','sample']);
+  assert.deepEqual(state.items.map(m=>m.provider),['deepseek-account','deepseek-account','deepseek-official']);
   assert.deepEqual(state.items[0].efforts,['low','high']);
   assert.deepEqual(state.items[1].efforts,[]);
   fs.writeFileSync(path.join(home,'.credentials.yaml'),'private-test-marker');
@@ -86,6 +90,9 @@ test('ACP catalog and process setup keep login with Harness and tools inside Stu
   assert.doesNotMatch(patches,/private-test-marker/);
   assert.ok(JSON.parse(patches).some(p=>p.id==='tool-pwsh'&&p.disabled));
   assert.equal(run.env.ELECTRON_RUN_AS_NODE,'1');
+  for (const id of ['llm-deepseek','llm-pi-ai'])assert(JSON.parse(patches).some(p=>p.id===id&&p.disabled));
+  for (const id of ['acp','agent-default-model'])assert.equal(JSON.parse(patches).find(p=>p.id===id).config.provider,'deepseek-account');
+  assert.deepEqual(run.args.slice(0,-1),['--profile','acp','--patch']);
   assert.notEqual(run.env.DSH_HOME,home);
 });
 
@@ -99,15 +106,15 @@ test('DSH uses project tools, validates selection, pins each turn and cancels ac
   assert.ok(!h.tools.some(t=>t.name==='zppt_create_project'));
   assert.equal((await h.call('zppt_get_deck',{})).isError,true);
   assert.equal((await api('select-model',{mode:'manual',model:'bad',effort:'high'})).status,400);
-  await api('select-model',{mode:'manual',model:'two',effort:'high'});
+  await api('select-model',{mode:'manual',model:two,effort:'high'});
   const job=await queue();
   await until(()=>h.history.length===1);
-  assert.equal(h.history[0].model,'two');assert.equal(h.history[0].effort,'high');
+  assert.equal(h.history[0].model,two);assert.equal(h.history[0].effort,'high');
   assert.ok(!h.history[0].text.includes(srv.info.token));
   assert.match(h.history[0].text, /独立内容页[\s\S]*不得用 AI 生成图代替实景[\s\S]*授权证据/);
   assert.equal((await api('disconnect')).status,409);
   await api('select-model',{mode:'default'});
-  assert.equal(h.config.model,'two');
+  assert.equal(h.config.model,two);
   const apply=element_id=>h.call('zppt_apply_ops',{project:'test',job_id:job.id,
     ops:[{op:'update_element',element_id,props:{text:'updated'}}]});
   assert.equal((await h.call('zppt_get_deck',{project:'foreign'})).isError,true);
@@ -121,11 +128,11 @@ test('DSH uses project tools, validates selection, pins each turn and cancels ac
   await until(()=>h.cancelled);
   const second=await queue();
   await until(()=>h.history.length===2);
-  assert.equal(h.history[1].model,'one');assert.equal(h.history[1].effort,'low');
+  assert.equal(h.history[1].model,one);assert.equal(h.history[1].effort,'low');
   assert.notEqual(h.dialogs[1].headers[0].value,h.dialogs[0].headers[0].value);
   assert.equal((await apply('a')).isError,true);
   const record=(await c.snapshot('test')).jobs.find(j=>j.id===job.id);
-  assert.equal(record.dsh_model.configured.model,'two');
+  assert.equal(record.dsh_model.configured.model,two);
   assert.equal(record.dsh_model.actual,null);
   await c.cancelJob('test',second.id);
   await until(async()=> (await c.snapshot('test')).dsh.phase==='ready');
@@ -146,7 +153,7 @@ test('English and Chinese UI, agent selection, draft, slide contents and library
     await p.clickSel('[data-provider=dsh]');await p.clickSel('[data-session=connect]');
     await p.waitFor("document.querySelector('.cx-status.st-listening')");
     await p.clickSel('#codexModels summary');
-    await p.waitFor("document.querySelector('#cxModel optgroup')?.label==='sample' && document.querySelector('#cxEffort:enabled')?.value==='low'");
+    await p.waitFor("document.querySelector('#cxModel optgroup')?.label==='DeepSeek Account' && document.querySelector('#cxEffort:enabled')?.value==='low'");
     await p.eval("document.querySelector('#cxEffort').focus()");
     await p.press('ArrowDown');
     await p.waitFor("document.querySelector('#cxChoice').textContent.includes('high') && !document.querySelector('#cxRefresh').disabled");
@@ -175,4 +182,82 @@ test('English and Chinese UI, agent selection, draft, slide contents and library
     assert.equal((await c.snapshot('test')).deck.revision,1);
     assert.equal(harness.history.length,0);assert.deepEqual(p.errors,[]);
   }finally{await b.close()}
+});
+
+test('Harness uses only desktop billing even on a fresh thread or a model refresh',async t=>{
+  const {c,harness:h,api,queue}=await create(t);
+  const open=h.open.bind(h), request=h.request.bind(h);
+  h.open=async(...args)=>{await open(...args);return h.config=catalog(options(apiKey))};
+  h.request=async(method,args)=>method==='session/new'?{sessionId:'preview',configOptions:options(apiKey)}:request(method,args);
+  await api('connect');
+  const state=async()=>(await c.snapshot('test')).dsh;
+  await until(async()=> (await state()).phase==='ready');
+  for (const action of ['refresh-models','select-model']){
+    const res=await api(action,action==='select-model'?{mode:'default'}:null);
+    assert.equal(res.status,200);
+    const {models}=await res.json();
+    assert.equal(models.defaults.model,one);
+    assert.deepEqual(models.items.map(v=>v.model),[one,two]);
+  }
+  assert.equal((await api('select-model',{mode:'manual',model:apiKey})).status,400);
+  for(let i=1;i<=2;i++){
+    const job=await queue();
+    await until(()=>h.history.length===i);
+    assert.equal(h.history.at(-1).model,one);
+    await c.cancelJob('test',job.id);
+    await until(async()=> (await state()).phase==='ready');
+  }
+  await api('disconnect');
+  h.open=async(...args)=>{await open(...args);const opts=options(apiKey);opts[0].options.shift();return catalog(opts)};
+  await api('connect');
+  await until(async()=> (await state()).phase==='error');
+  assert.equal((await state()).error,'account');
+  assert.equal(h.history.length,2);
+});
+
+test('a nominal offline model, stale API selection or unconfirmed route never receives content',async t=>{
+  const {c,harness:h,api,queue,srv}=await create(t);
+  const job=await queue();
+  const record=srv.store.get('test').jobs.find(j=>j.id===job.id);
+  record.dsh_model.requested={mode:'manual',model:apiKey,effort:'low'};
+  await api('connect');
+  await until(async()=> (await c.snapshot('test')).dsh.error==='account');
+  assert.equal(h.history.length,0);
+  assert.equal((await c.snapshot('test')).jobs.find(j=>j.id===job.id).status,'failed');
+  h.open=async()=>catalog([{id:'model',currentValue:one,options:[{group:'deepseek-account',options:[{value:one,name:'deepseek-flash'}]}]}]);
+  await api('connect');
+  await until(async()=> (await c.snapshot('test')).dsh.error==='account');
+  h.open=async()=>catalog(options(apiKey));
+  h.select=async()=>catalog(options(apiKey));
+  await api('connect');
+  await until(async()=> (await c.snapshot('test')).dsh.error==='account');
+  assert.equal(h.history.length,0);
+});
+
+test('a Studio request waiting for Harness cannot be taken by an unrelated listener', async t=>{
+  const {srv,c,harness:h,api}=await create(t);
+  const project=srv.store.get('test');
+  const job=project.createJob({instruction:'edit',slide_id:'s',routing:{mode:'manual',target_agent_id:DSH}},{studio:true});
+  assert.ok(!project.claimNext(DSH,'other'));
+  await api('connect');
+  await until(()=>h.history.length===1);
+  assert.equal(h.history[0].model,one);
+  await c.cancelJob('test',job.id);
+});
+
+test('pitch follow-up uses the project setting, blocks premature completion and checks the current render',async t=>{
+  const {api,c,harness:h}=await create(t);
+  await c.apply('test',{actor:{kind:'human',id:'studio'},ops:[{op:'set_deck',props:{theme:{competition:true}}}]});
+  await api('connect');
+  await until(async()=> (await c.snapshot('test')).dsh.phase==='ready');
+  const job=await c.createJob('test',{instruction:'继续追加内容',slide_id:'s',element_ids:['a'],routing:{mode:'manual',target_agent_id:DSH}});
+  await until(()=>h.history.length===1);
+  assert.match(h.history[0].text,/zppt_pitch_reference/);
+  const edit=await h.call('zppt_apply_ops',{project:'test',job_id:job.id,
+    ops:[{op:'update_element',element_id:'a',props:{text:'已复核'}}]});
+  assert.ok(!edit.isError);
+  const early=await h.call('zppt_update_job',{status:'completed'});
+  assert(early.isError);
+  assert.match(early.content[0].text,/zppt_render_slide/);
+  await c.cancelJob('test',job.id);
 });

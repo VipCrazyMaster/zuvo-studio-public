@@ -8,9 +8,10 @@ import {client} from '../src/client.js';
 import {encodePng} from '../src/components/png.js';
 import {qualityService} from '../src/export/quality.js';
 import {example} from '../studio/chart-model.js';
+import {compositionIssues} from '../src/runtime/delivery.js';
 import {firstDraftIssues} from '../src/runtime/creative.js';
 import {assemble} from '../studio/static-parts/sets.js';
-import {newDeck,applyBatch} from '../src/runtime/deck.js';
+import {newDeck,applyBatch,qualityIssues} from '../src/runtime/deck.js';
 
 const actor={kind:'human',id:'studio'};
 const png=encodePng(64,36,()=>[80,175,205,255]);
@@ -82,4 +83,27 @@ test('competition cover keeps editable copy and choreographs genuinely different
   assert(issue('竞赛答辩'));
   assert(!issue('竞赛答辩，静态稿'));
   assert(!issue('竞赛答辩，只用一种动画'));
+  deck.theme.competition = true;
+  assert(issue('制作农业方案'));
+  assert(!issue('制作农业方案，只用一种动画'));
+  assert(!issue('制作农业方案，静态稿'));
+  assert(!issue('制作农业方案，不用路演风格'));
+});
+
+test('only a legible primary comparison table satisfies the pitch layout checks',()=>{
+  const rows=[['方案','单价'],['基础','35'],['升级','56']];
+  const table={type:'table',id:'data',x:120,y:130,w:950,h:390,fontSize:22,rows};
+  const check=(competition,patch={},cover=[])=>{
+    const deck=newDeck({id:'comparison'});
+    if(competition)deck.theme.competition=true;
+    deck.slides=[{id:'comparison',elements:[{...table,...patch},...cover]}];
+    const absent=compositionIssues(deck).some(e=>e.code==='VISUAL_TOO_SMALL');
+    assert.equal(qualityIssues(deck).some(e=>e.code==='FLAT_SLIDE'),absent);
+    return absent;
+  };
+  assert(!check(true));
+  assert(check(false));
+  for(const patch of [{opacity:0},{fontSize:5},{x:900},{w:120},{rows:[rows[0],['',''],['','']]},
+    {rows:[rows[0],rows[1],rows[1]]},{rows:rows.map(row=>[row[0]])}]) assert(check(true,patch));
+  assert(check(true,{},[{type:'shape',shape:'rect',x:0,y:0,w:1280,h:720,fill:'FFFFFF'}]));
 });

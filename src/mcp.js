@@ -116,10 +116,11 @@ async function writeStage(p, b, component = false) {
 server.registerTool('zppt_apply_ops', {
   description: 'Apply ops atomically (one revision). Submit one meaningful stage per call: layout, title, visual, details, motion. Await each receipt before the next stage. Never parallelize dependent writes. rendered means one visible canvas drew this revision. timed_out/no_studio are committed too: never retry them. Check pending_feedback and job_status. Ops: add_slide{slide_id?,index?,background?,title?}, set_slide{slide_id,props}, move_slide{slide_id,index}, delete_slide{slide_id}, '
     + 'add_element{slide_id,element:{id?,type:text|shape|image|line|table|chart,x,y,w,h,...}}, update_element{element_id,props,z?}, delete_element{element_id}, set_deck{props:{title?,theme?}}. '
+    + 'Native table rows are string[][]. Set tableStyle to grid, rules, bands or comparison. For comparison set emphasisColumn (zero-based, defaults to last). Use colW for widths and headerFill as an accent. '
     + 'text/shape take rich text as runs:[{text,bold?,italic?,underline?,color?,fontSize?,fontFace?}] ("\\n" starts a paragraph; text is derived; setting plain text drops runs). '
     + 'Slides take background (hex or {image,color?}) and transition {kind:fade|push|morph,duration?,direction?}; elements with the same morph key on consecutive slides morph. '
     + 'Shapes take fill hex|none|slide-bg|{type:linear|radial,angle?,stops:[{color,pos,opacity?}]} and shadow {color?,opacity?,blur?,distance?,angle?,size?}. motion may be an array (entrance, scale, spin, fade-out, move). See references/ops.md. '
-    + 'Stage is 1280x720 px. Pass job_id when acting on a Studio instruction (scope enforced server-side). Pass base_revision to detect conflicting human edits. '
+    + 'Stage is 1280x720 px. For a custom shape or image clip, path coordinates are local to its box, normalized to 0..1000 on BOTH axes. The bottom-right corner is (1000,1000). Pass job_id when acting on a Studio instruction (scope enforced server-side). Pass base_revision to detect conflicting human edits. '
     + 'Design changes (anything beyond plain text, deletes or reordering) need plan_id from zppt_design_plan, or a job_id whose job has a plan; otherwise DESIGN_PLAN_REQUIRED.',
   inputSchema: { project, ...stageFields, ops: z.array(opSchema),
     visual_stage:z.string().uuid().optional().describe('Apply a prepared stage from zppt_compose_visual, in order. Pass ops:[] with this reference.'),

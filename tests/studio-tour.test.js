@@ -205,13 +205,18 @@ test('text, shapes and pictures, motion: real double-click, typing, menu, drag, 
   // shapes and pictures
   await openTour('objects', 'here');
   await step(1, 4);
-  await page.clickSel('[data-ins="shape"]');
+  const card = await hitBox('tp_card2');
+  await page.click(card.cx, card.cy);
   await step(2, 4);
-  const item = await page.boxByText('#menu.on *', '圆角矩形');
+  await page.rightClick(card.cx, card.cy);
+  const item = await page.boxByText('#menu.on .menu-item', '再制');
+  assert.ok(item);
   await page.click(item.cx, item.cy);
   await step(3, 4);
   const shapes = (await deckOf('tutorial-practice')).slides[0].elements.filter((e) => e.type === 'shape');
   const fresh = shapes.at(-1);
+  assert.notEqual(fresh.id, 'tp_card2');
+  assert.equal(fresh.text, '编辑');
   const sb = await hitBox(fresh.id);
   await page.drag(sb.cx, sb.cy, sb.cx - 120, sb.cy - 90);
   await step(4, 4);

@@ -88,7 +88,7 @@ export function directionReview(deck){
     }
     if(heading && body.some(e=>heading.fontFace===e.fontFace && (heading.fontWeight||400)===(e.fontWeight||400) &&
         heading.fontSize<1.6*e.fontSize))add('WEAK_HIERARCHY','标题与正文接近。换用短标题展示体或增大字号与字重差。',heading);
-    const hero=els.filter(e=>['image','video'].includes(e.type)).sort((a,b)=>area(b)-area(a))[0];
+    const hero=els.filter(e=>['image','video'].includes(e.type)&&!(e.role==='paper'&&e.layer==='background')).sort((a,b)=>area(b)-area(a))[0];
     const groups=schedule(slide);
     const automatic=groups[0]?.click?[]:(groups[0]?.items||[]);
     const main=automatic.filter(m=>els.some(e=>e.id===m.id && (area(e)>45000||e.textRole==='heading'||e.textRole==='numeral')));
@@ -120,4 +120,47 @@ export function directionReview(deck){
       entrance_ms:ready,morph_pairs:pairs.length,focus:main.map(i=>i.id)},issues});
   }
   return reports.map(({signature,scene,...page})=>page);
+}
+
+// Recurring chapter furniture is often intentional. Report clusters of
+// substantive caption bars and repeated photo placements, never page numbers,
+// decorative rules or successive states of a morph sequence.
+export function pitchReview(deck) {
+  if (!deck.theme?.competition) return [];
+  const buckets=new Map();
+  const add=(kind,signature,slide,element)=>{
+    const key=kind+'|'+signature;
+    if(!buckets.has(key))buckets.set(key,[]);
+    buckets.get(key).push({kind,slide,element});
+  };
+  for(const slide of deck.slides) {
+    if(slide.transition?.kind==='morph')continue;
+    const els=slide.elements.filter(e=>(e.opacity??1)>.45);
+    const bar=els.find(e=>e.type==='shape' && e.fill && e.fill!=='none' &&
+      e.w>=850 && e.y>=548 && e.h>=36 && e.y+e.h<=726 &&
+      els.some(t=>t.type==='text' && t.text?.trim().length>=10 && t.fontSize>=17 &&
+        t.y+t.h/2>=e.y && t.y+t.h/2<=e.y+e.h && t.x>=e.x && t.x<e.x+e.w));
+    if(bar)add('PITCH_FOOTER',Math.round(bar.y/42),slide,bar);
+    const window=els.find(e=>e.type==='shape' && e.shape==='custom' && e.fill && e.fill!=='none' &&
+      e.w>512 && e.w<1120 && e.h>=612 && (e.x<50 || e.x+e.w>1230));
+    if(window && els.some(e=>e.type==='image' && area(e)>370000))
+      add('PITCH_SIDE_WINDOW',Math.round(window.w/160),slide,window);
+    const pics=els.filter(e=>e.type==='image' && e.role!=='inscription' &&
+      e.layer!=='background' && e.w*e.h>=14500 && e.w*e.h<760000).sort((a,b)=>area(b)-area(a));
+    if(pics.length && !els.some(e=>e.type==='table'||e.type==='chart')){
+      const key=pics.slice(0,4).map(p=>[p.x,p.y,p.w,p.h].map(v=>Math.round(v/85)).join(',')).join('/');
+      add('PITCH_IMAGE_GRID',key,slide,pics[0]);
+    }
+  }
+  const result=[];
+  for(const group of buckets.values()) {
+    if(group.length<3)continue;
+    const pages=group.map(({slide})=>deck.slides.indexOf(slide)+1).join('、');
+    for (const {kind,slide,element} of group.slice(2)){
+      const advice=kind==='PITCH_SIDE_WINDOW'?'反复用半幅曲面遮图，左右翻转后信息仍集中在窄栏。可改为通栏证据对照、局部放大或以数据为主。':
+        kind==='PITCH_FOOTER'?'重复使用宽底条承载整句结论。可把判断移到标题、数据旁或图中。':'主图和配图的位置反复相同。按证据关系改变取景、遮挡或阅读顺序。';
+      result.push({level:'warning',code:kind,slide_id:slide.id,element_id:element.id,message:'第 '+pages+' 页'+advice});
+    }
+  }
+  return result;
 }

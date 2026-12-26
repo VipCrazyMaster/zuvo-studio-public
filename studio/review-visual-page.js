@@ -107,6 +107,20 @@ async function review(deck,slide,report){
       }
       backdrop=null;
     }
+    if(e.type==='table'&&!e.rot&&!e.rot3d){
+      const target=nodes.get(e.id),grid=target?.querySelector('table');
+      if(!grid)continue;
+      // A CSS table's minimum row heights can push its last row outside
+      // a nominally valid shape. Inspect the actual cells after font loading.
+      const box=grid.getBoundingClientRect(),frameRect=target.getBoundingClientRect();
+      const canvas=stage.getBoundingClientRect();
+      if(box.bottom>canvas.bottom+1||box.right>canvas.right+1||
+         box.height>frameRect.height+2||box.width>frameRect.width+2)
+        add('TABLE_OVERFLOW','表格实际占用 '+Math.ceil(box.width)+' × '+Math.ceil(box.height)+' 像素，请留足行高和列宽，并核对末行。',e);
+      else if([...grid.querySelectorAll('td,th')].some(c=>c.scrollWidth>c.clientWidth+2))
+        add('CELL_OVERFLOW','有单元格的文字超出列宽。请缩短内容或重新分配列宽。',e);
+      continue;
+    }
     if((!e.text&&!e.runs?.length)||e.vertical||e.rot3d||e.textFill||e.rot)continue;
     const node=nodes.get(e.id), inner=node?.querySelector('.zp-text-inner');
     if(!inner)continue;

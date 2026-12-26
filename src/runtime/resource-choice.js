@@ -20,6 +20,8 @@ const themes=[
     '工业与工程','industrial',['WDXL Lubrifont SC','Smiley Sans Oblique'],standard,'Black Ops One',glass,'t006'],
   [/医疗|健康|生物|医院|医药|药物|生命|康复|护理|medical|health|biotech/i,
     '医疗与健康','editorial',['Chocolate Classical Sans','Huninn'],standard,'Space Mono',pan,'t011'],
+  [/农业|农机|稻田|水稻|植保|果园|种植|agricultur|farming|paddy|rice field/i,
+    '农业与生产','folio',['Smiley Sans Oblique','ZCOOL XiaoWei',standard],standard,'Bebas Neue',pan,'t011-ridge'],
   [/海洋|大海|山海|山河|自然|旅|山川|风景|生态|林|季节|农业|乡村|摄影|旅行|海岸|云海|nature|travel|forest|landscape|ocean/i,
     '自然与旅行','folio',['ZCOOL XiaoWei',book,'Ma Shan Zheng'],book,'DM Serif Display',pan,'t011-ridge'],
   [/诗|散文|文学|诗词|书法|笔墨|古风|poem|poetry/i,
@@ -117,9 +119,9 @@ export function resourceChoice(deck,{theme='',copy='',instruction='',title='',pu
   const selectedStudy=options[0]?.study_id || structures.find(([,id,r])=>r===selected)?.[1] ||
     (selected===tabs?'t013':selected===expand?'t008':selected===recipe?example:null);
   const bodySample=copy.slice(0,150);
-  const focus = !noPictures(instruction) && competitionFocus(instruction, subject);
+  const focus = competitionFocus(instruction, subject, deck.theme?.competition === true);
   return {category,style:style||look,
-    ...(focus ? {competition:focus} : {}),
+    ...(focus ? {competition:noPictures(instruction) ? '按纯文字或无图约束，用字阶与对齐呈现依据。' : focus} : {}),
     palette:requestedPalette(instruction) || (deck.slides?.length?'preserve':'light'),
     heading,body:roles.body?.face||faceFor(bodySample,[body,standard,book].filter(face=>face!==heading))||'Microsoft YaHei',
     numeral:roles.numeral?.face||faceFor('0123456789',[numbers,'Bebas Neue'])||'Arial',
@@ -130,7 +132,8 @@ export function resourceChoice(deck,{theme='',copy='',instruction='',title='',pu
 
 export function resourcesForJob(deck,job){
   const ref=job.animation_brief;
-  const design=!!ref||job.first_draft||/设计|排版|美化|动画|动效|版式|封面|视觉|配色|配图|风格|redesign|layout|animation|cover/i.test(job.instruction);
+  const design=!!ref||job.first_draft||deck.theme?.competition === true ||
+    /设计|排版|美化|动画|动效|版式|封面|视觉|配色|配图|风格|redesign|layout|animation|cover/i.test(job.instruction);
   if(!design)return;
   const choice=resourceChoice(deck,{...ref,instruction:briefFor(job),single:['slide','selection'].includes(job.scope?.kind)});
   return {...choice, study_id:ref?.study_id||choice.study_id,

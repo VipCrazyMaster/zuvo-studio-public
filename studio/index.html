@@ -55,16 +55,15 @@
       </div>
     </div>
     <div class="insert-bar" id="insertBar" role="toolbar" aria-label="插入">
-      <button type="button" data-ins="text" title="文本框（T）"></button>
-      <button type="button" data-ins="font" title="字体库" aria-label="字体库"></button>
-      <button type="button" data-ins="cover" title="封面题字" aria-label="封面题字"></button>
-      <button type="button" data-ins="video" title="视频：插入或设为背景" aria-label="视频"></button>
-      <button type="button" data-ins="image" title="图片：本地文件或找图"></button>
-      <button type="button" data-ins="shape" title="形状"></button>
-      <button type="button" data-ins="chart" title="插入图表" aria-label="图表"></button>
-      <button type="button" data-ins="library" title="设计库：动画技法、静态技法、风格方向"></button>
+      <button type="button" data-ins="text" title="文本框（T）">文字</button>
+      <button type="button" data-ins="font" title="字体库">字体库</button>
+      <button type="button" data-ins="cover" title="封面题字">题字</button>
+      <button type="button" data-ins="video" title="视频：插入或设为背景">视频</button>
+      <button type="button" data-ins="image" title="图片：本地文件或找图">图片</button>
+      <button type="button" data-ins="chart" title="插入图表">图表</button>
+      <button type="button" data-ins="library" title="设计库：动画技法、静态技法、风格方向">设计库</button>
       <span class="vsep"></span>
-      <button type="button" data-ins="bg" title="页面背景"></button>
+      <button type="button" data-ins="bg" title="页面背景">背景</button>
     </div>
     <div class="agent-banner" id="agentBanner"></div>
     <div class="ask" id="ask">
@@ -125,8 +124,11 @@
         </div>
         <div class="composer-context"><div class="composer-scope" id="composerScope"></div>
           <button id="materialsFolder" type="button">关联素材目录</button></div>
-        <button type="button" id="storyStart"><span>动画编排</span><small>主题、文案与配图</small></button>
-        <div id="storyChip" hidden><button type="button" data-story-edit><img hidden alt=""><span><b class="story-name" data-user></b><small class="story-title" data-user></small></span></button><button type="button" data-story-remove aria-label="移除动画要求">×</button></div>
+        <div class="composer-modes">
+          <button type="button" id="storyStart" title="主题、文案与配图"><span>动画编排</span></button>
+          <div id="storyChip" hidden><button type="button" data-story-edit><img hidden alt=""><span><b class="story-name" data-user></b><small class="story-title" data-user></small></span></button><button type="button" data-story-remove aria-label="移除动画要求">×</button></div>
+          <button type="button" id="pitchMode" aria-pressed="false" title="按国赛要求编排本稿，保留自选风格和动画"><span>国赛路演</span><i aria-hidden="true"></i></button>
+        </div>
         <div class="att-tray" id="attTray" hidden aria-label="待发送的附件"></div>
         <div class="composer-box">
           <button id="attachBtn" class="attach" type="button" aria-label="添加附件"></button>

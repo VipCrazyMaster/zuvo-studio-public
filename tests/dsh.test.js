@@ -121,7 +121,13 @@ test('DSH child over MCP stdio: scrubbed env, valid tool names, own identity, ro
     const forCodex = await api('POST', '/projects/ds/jobs', { instruction: '标题加粗', slide_id: 's1', element_ids: ['title'], routing: { mode: 'manual', target_agent_id: 'codex' } });
     const none = await call('zppt_wait_for_instruction', { project: 'ds', timeout_sec: 1 });
     assert.ok(!none.job || none.job.id !== forCodex.id);
-    // a job routed to DSH reaches it, under its own identity
+    // The Studio tab requires an authenticated desktop session. A separate
+    // MCP listener can still accept explicitly submitted external CLI jobs.
+    const internal = await api('POST','/projects/ds/jobs',{instruction:'账号任务',slide_id:'s1',routing:{mode:'manual',target_agent_id:'deepseek-harness'}});
+    assert.ok(internal.id);
+    const skipped = await call('zppt_wait_for_instruction',{project:'ds',timeout_sec:1});
+    assert.ok(!skipped.job);
+    H['x-zppt-client']='cli';
     const job = await api('POST', '/projects/ds/jobs', { instruction: '正文改成三点', slide_id: 's1', element_ids: ['body'], routing: { mode: 'manual', target_agent_id: 'deepseek-harness' } });
     const got = await call('zppt_wait_for_instruction', { project: 'ds', timeout_sec: 10 });
     assert.equal(got.job.id, job.id);

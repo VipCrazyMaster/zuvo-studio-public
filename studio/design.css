@@ -5,13 +5,7 @@
 .cmdk button.active {background:var(--you-soft);color:var(--accent)}
 #insertBar {max-width:calc(100% - 18px);overflow-x:auto;scrollbar-width:thin}
 #insertBar button {flex-shrink:0}
-#insertBar [data-ins=library],#insertBar [data-ins=font],#insertBar [data-ins=cover] {display:flex;gap:6px;width:auto;padding:0 9px}
 #insertBar [data-ins=library] {background:#b8aafa1b;color:#d9d3ff}
-#insertBar [data-ins=library]:after {display:inline}
-#insertBar [data-ins=font]:after {content:'字体库'}
-#insertBar [data-ins=cover]:after {content:'题字'}
-html[lang=en] #insertBar [data-ins=font]:after {content:'Fonts'}
-html[lang=en] #insertBar [data-ins=cover]:after {content:'Title'}
 .type-icon,.design-quick b {font:600 16px Georgia,serif}
 #app .canvas.is-empty #insertBar>button:not([data-ins=library]) {display:none}
 .design-quick {display:flex;position:sticky;z-index:2;top:0;align-items:center;background:#161822;border-bottom:1px solid var(--line);padding:9px 12px;gap:4px}
@@ -30,8 +24,21 @@ html[lang=en] #insertBar [data-ins=cover]:after {content:'Title'}
 #storyStart,#storyChip {display:flex;align-items:center;gap:8px;border-radius:8px;background:#b4a3ff0d;border:1px solid #b4a3ff28;color:#d8ceff;margin:4px 0 8px;width:100%}
 #storyStart {padding:8px 10px;font-size:12px;font-weight:600}
 #storyStart .ic,.job-story .ic {width:13px;height:13px}
-#storyStart small {margin-left:auto;color:#b6b9ca;font-size:11px;font-weight:400}
-#storyChip:not([hidden]) ~ .composer-box .send {opacity:1;pointer-events:auto}
+#storyStart {justify-content:center}
+.composer-modes {display:flex;gap:7px}
+.np-pitch {display:flex;align-items:center;gap:8px;cursor:pointer;margin:13px 0;font-size:13px}
+.np-pitch b {flex-shrink:0}
+.np-pitch span {font-size:12px;color:var(--dim)}
+#npForm .np-pitch input {margin:0;width:15px;height:15px;accent-color:var(--agent)}
+.composer-modes > :is(#storyChip,#storyStart) {min-width:0;flex:1}
+#pitchMode {display:flex;gap:9px;align-items:center;justify-content:center;padding:7px 11px;margin:4px 0 8px;border-radius:8px;border:1px solid var(--line-2);font-size:12px;color:var(--dim);background:var(--well)}
+#pitchMode i {width:24px;height:14px;border-radius:8px;background:#505465;padding:2px}
+#pitchMode i::after {content:'';display:block;width:10px;height:10px;border-radius:50%;background:#e6e9f4}
+#pitchMode:hover {border-color:var(--agent);color:var(--text)}
+#pitchMode[aria-pressed=true] {color:#ddd6ff;background:#b4a3ff1f;border-color:#b4a3ff66}
+#pitchMode[aria-pressed=true] i {background:var(--agent)}
+#pitchMode[aria-pressed=true] i::after {transform:translateX(10px);background:#19182b}
+.composer-modes:has(#storyChip:not([hidden])) ~ .composer-box .send {opacity:1;pointer-events:auto}
 #storyChip {overflow:hidden;text-align:left}
 #storyChip button {border-radius:6px;padding:6px 9px}
 #storyChip [data-story-edit] {display:flex;align-items:center;gap:9px;flex:1;text-align:left;min-width:0}

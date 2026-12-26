@@ -108,7 +108,7 @@ export function applyLocal(d, op) {
     case 'set_slide': { const s = d.slides.find((x) => x.id === op.slide_id); if (!s) return; for (const [k, v] of Object.entries(op.props || {})) { if (v === null) delete s[k]; else s[k] = v; } return; }
     case 'set_deck': if ('title' in op.props) d.title = op.props.title; if (op.props.theme) {
       d.theme = { ...d.theme, ...op.props.theme };
-      for (const k of ['direction', 'motion_recipe', 'type']) if (d.theme[k] === null) delete d.theme[k];
+      for (const k of ['direction', 'motion_recipe', 'type', 'competition']) if (d.theme[k] === null) delete d.theme[k];
     } return;
   }
 }

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { check, clean, keys, sourceId, json, digest, issue } from './codec.js';
 import { read, save } from './library.js';
 import { launchCodex, studioProfile } from '../bridge/studio-codex.js';
-import { Acp, findHarness, harnessOptions } from '../bridge/dsh-acp.js';
+import { Acp, findHarness, harnessOptions, isAccountModel, useAccount } from '../bridge/dsh-acp.js';
 import { PACKAGE_VERSION } from '../identity.js';
 
 const prompts = ['applicable','avoid','principle','variation'];
@@ -152,6 +152,7 @@ export async function codexRound({text,signal,cwd,onCall}) {
 const dshInput = batch => compactInput(batch)+'\n仅返回一个 JSON 对象，所有值为字符串，字段为 applicable、avoid、principle、variation。请勿调用工具或添加 Markdown。';
 // This session has no project MCP server, job tools, attachments or prior chat.
 export async function dshRound({text,signal,cwd,onCall,selection,create}) {
+  check(isAccountModel(selection?.model),'提炼只使用 DeepSeek Harness 桌面账号，请重新连接。');
   const exe=create?null:await findHarness();
   if(!create&&!exe)throw Error('DSH unavailable');
   signal.throwIfAborted();
@@ -160,10 +161,7 @@ export async function dshRound({text,signal,cwd,onCall,selection,create}) {
   signal.addEventListener('abort',stop,{once:true});
   try{
     await rpc.init();
-    let c=await rpc.open();
-    check(c.items.some(i=>i.model===selection.model),'所选模型已不可用');
-    if(c.model!==selection.model)c=await rpc.select('model',selection.model);
-    if(selection.effort!==null&&c.effort!==selection.effort)c=await rpc.select('reasoning_effort',selection.effort);
+    const c=await useAccount(await rpc.open(),(key,value)=>rpc.select(key,value),selection);
     check(c.model===selection.model&&c.effort===selection.effort,'请重新核对模型和推理强度');
     let answer='';
     rpc.on('update',u=>{

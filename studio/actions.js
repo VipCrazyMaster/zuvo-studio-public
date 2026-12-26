@@ -200,6 +200,7 @@ export function targetStatus() {
       const messages = S.provider==='dsh' ? {
         missing:'未找到 DeepSeek Harness，请安装桌面版或 DSH CLI 后重试。',
         login:'请在 DeepSeek Harness 登录或检查模型权限和余额。',
+        account:'未能确认桌面账号模型。请检查 DeepSeek Harness 登录状态和网络后重连，不会改用 API Key。',
         version:'请更新 DeepSeek Harness 至支持 ACP 的版本。',
         timeout:'DeepSeek Harness 连接超时，请重试。',
         unavailable:'DeepSeek Harness 已断开，请重试。'
@@ -240,7 +241,7 @@ export function currentRouting() {
 }
 export function setRouting(r) { try { localStorage.setItem('zppt.route', JSON.stringify(r)); } catch { /* private mode */ } }
 export async function rerouteJob(id, routing) {
-  try { await api(`/projects/${S.projectId}/jobs/${id}/route`, { method: 'POST', body: JSON.stringify({ routing, actor: { kind: 'human', id: 'studio' } }) }); }
+  try { await api(`/projects/${S.projectId}/jobs/${id}/route`, { method: 'POST', headers:{'x-zppt-client':'studio'}, body: JSON.stringify({ routing, actor: { kind: 'human', id: 'studio' } }) }); }
   catch (e) { toast(e.message, { kind: 'err' }); }
 }
 // The scope the next request carries. An empty project can only be worked on as a whole.

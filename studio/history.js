@@ -3,7 +3,9 @@
 // Pick a step -> see what it did -> 「撤销此步骤」 -> preview of exactly what will be
 // restored or removed (and what blocks it) -> confirm. Status events (online, idle,
 // job state) live in 活动, never here, and never get an undo control.
-import { S, $, $$, esc, api, view, agentName, openSheet, toast, relTime, onRender } from './core.js';
+import { S, $, $$, esc, api, view, agentName, openSheet, toast, relTime, onRender, clamp } from './core.js';
+import { fitView } from './canvas.js';
+import { I } from './icons.js';
 import * as A from './actions.js';
 
 let data = null; // last GET /history
@@ -50,7 +52,7 @@ async function load() {
   } catch (e) { if (pid === S.projectId) $('#hist').innerHTML = `<li class="hx-empty">读不到修改历史：${esc(e.message)}</li>`; }
   finally { loading = false; if (again) { again = false; refreshHistory(); } }
 }
-export function resetHistory() { data = null; open.clear(); $('#hist').innerHTML = ''; $('#histFoot').textContent = ''; }
+export function resetHistory() { closePreview?.(); data = null; open.clear(); $('#hist').innerHTML = ''; $('#histFoot').textContent = ''; }
 
 function visible(it) {
   if (filter === 'agent') return it.actor?.kind === 'agent';
@@ -182,82 +184,235 @@ function reveal(tx) {
 }
 
 // ---------------------------------------------------------------- preview & confirm
-const KIND = { remove: ['删除', 'rm'], restore: ['恢复', 'rs'], change: ['还原', 'ch'] };
+let closePreview, request = 0;
+const words = (cn, en) => document.documentElement.lang === 'en' ? en : cn;
+const preview = sel => api(`/projects/${encodeURIComponent(S.projectId)}/history/preview`, { method: 'POST', body: JSON.stringify(sel) });
+
 async function previewSheet(sel) {
-  const project = S.projectId;
+  const project = S.projectId, current = ++request;
   await S.store.settle();
-  if (project !== S.projectId) return;
-  let plan;
-  try { plan = await api(`/projects/${encodeURIComponent(S.projectId)}/history/preview`, { method: 'POST', body: JSON.stringify(sel) }); }
-  catch (e) { toast(e.message, { kind: 'err' }); return; }
-  if (project === S.projectId) showPlan(sel, plan);
+  if (project !== S.projectId || current !== request) return;
+  try {
+    const plan = await preview(sel);
+    if (project === S.projectId && current === request && !$('#sheet').classList.contains('on')) showPlan(sel, plan);
+  } catch (e) { if (project === S.projectId) toast(e.message, { kind: 'err' }); }
 }
 
-// Keep all items reachable even when a batch-level rollback conflicts.
-// The server checks the selected item again before the confirmation.
-function chooseOperation(sel,plan){
-  const tx=sel.tx_ids[0],project=S.projectId;
-  const remaining=plan.parts.filter(c=>c.available);
-  const {host,close}=openSheet(`<h2>逐项撤销 · ${esc(tx)}</h2>
-    <p class="dim">点击一项查看变化。其余对象将保留。</p>
-    <div class="pv-parts">${plan.parts.map((p,i)=>`<button class="pv-item" data-part="${i}">
-      <span>${p.available?'撤销':'恢复'}</span><strong>${esc(p.text)}</strong><small>${p.slide?'第 '+p.slide+' 页':''}</small>
-    </button>`).join('')}</div>
-    <div class="sheet-acts">${remaining.length>1?`<button class="btn ghost" id="pvAll">撤销剩余 ${remaining.length} 项…</button>`:''}
-    <button class="btn" data-close>关闭</button></div>`);
-  $$('[data-part]',host).forEach(b=>b.onclick=()=>{
-    if(project!==S.projectId)return close();
-    const part=plan.parts[Number(b.dataset.part)];
-    close();previewSheet({tx_ids:[part.restore||part.tx],restoring:!!part.restore,parent:tx});
-  });
-  $('#pvAll',host)?.addEventListener('click',()=>{close();previewSheet({...sel,all:true});});
+// A removed object has no .hit in the live slide. Draw its footprint at the
+// original coordinates in the scaler, never in the document or export stage.
+function outline(layer, b, className, label = '') {
+  const mark = document.createElement('div');
+  mark.className = className;
+  if (label) {
+    mark.dataset.user = '';
+    mark.textContent = label;
+  }
+  Object.assign(mark.style, { left: b.x+'px', top: b.y+'px', width: Math.max(4,b.w)+'px', height: Math.max(4,b.h)+'px', transform: b.rot ? 'rotate('+b.rot+'deg)' : '' });
+  layer.append(mark);
 }
 
-function showPlan(sel, plan) {
-  const project = S.projectId;
-  if(plan.parts?.length && !sel.job_id && !sel.restoring && !sel.all)return chooseOperation(sel,plan);
-  const verb = sel.restoring ? '恢复' : '撤销';
-  const affected = sel.restoring ? sel.tx_ids.flatMap(id => data.items.find(it => it.tx === id)?.reverts || []) : [];
-  const what = sel.restoring ? '以下 ' + affected.length + ' 个步骤' : sel.job_id ? `任务「${short(jobOf(sel.job_id)?.instruction || sel.job_id, 24)}」的全部修改` : plan.steps.length === 1 ? `步骤 ${plan.steps[0].tx}` : `${plan.steps.length} 个步骤`;
-  const changes = plan.changes.slice(0, 60);
-  const conflictTx = [...new Set(plan.conflicts.filter((c) => c.kind !== 'unknown').map((c) => c.tx))];
-  const html = `<h2>${verb}${sel.parent?'这一项':esc(what)}？</h2>
-    ${affected.map(id => `<p>${esc(id)} · ${esc(data.items.find(it => it.tx === id)?.summary || '原修改')}</p>`).join('')}
-    ${plan.steps.length > 1 ? `<ol class="pv-steps">${plan.steps.map((s) => `<li><b>${esc(s.tx)}</b> <span class="dim">${esc(who(s.actor))}</span> ${esc(short(s.desc, 60))}</li>`).join('')}</ol>` : plan.steps[0] ? `<p class="dim">${esc(who(plan.steps[0].actor))} · ${esc(plan.steps[0].desc || '')}</p>` : ''}
-    ${plan.conflicts.length ? `<div class="pv-block pv-cf"><h3>不能单独${verb}：后来的修改也动了这些内容</h3><ul>${plan.conflicts.map((c) => `<li><b>${esc(c.tx)}</b> ${c.actor ? `<span class="dim">${esc(who(c.actor))}</span> ` : ''}${esc(short(c.desc, 50))}<div class="dim">涉及 ${esc(c.labels.slice(0, 4).join('、'))}${c.labels.length > 4 ? ` 等 ${c.labels.length} 处` : ''}</div></li>`).join('')}</ul>
-      <p class="dim">请先核对后续修改。</p></div>` : ''}
-    ${plan.problems.length ? `<div class="pv-block pv-cf"><h3>不能${verb}</h3><ul>${plan.problems.map((p) => `<li>${esc(p.message)}</li>`).join('')}</ul></div>` : ''}
-    ${plan.ok ? `<h3 class="pv-h">会发生的变化（${plan.changes.length} 处）</h3>
-      <ul class="pv-list">${changes.map((c) => { const [k, cls] = KIND[c.kind] || KIND.change; return `<li><span class="pv-k ${cls}">${k}</span><span>${esc(c.text)}</span>${c.slide ? `<span class="dim">第 ${c.slide} 页</span>` : ''}</li>`; }).join('')}${plan.changes.length > changes.length ? `<li class="dim">…还有 ${plan.changes.length - changes.length} 处</li>` : ''}</ul>
-      <p class="dim pv-foot">${verb}会生成新版本，原记录和审计信息都会保留。</p>` : ''}
-    <div class="sheet-acts">
-      ${!sel.restoring && !plan.ok && conflictTx.length && !plan.problems.length ? `<button class="btn" id="pvWith">连同 ${esc(conflictTx.join('、'))} 一起撤销…</button>` : ''}
-      ${sel.parent?'<button class="btn ghost" id="pvBack">返回列表</button>':''}
-      <button class="btn" data-close>${plan.ok ? '取消' : '好'}</button>
-      ${plan.ok ? `<button class="btn primary" id="pvGo">确认${verb}</button>` : ''}
-    </div>`;
-  const { host, close } = openSheet(html);
-  $('#pvBack',host)?.addEventListener('click',()=>{close();previewSheet({tx_ids:[sel.parent]});});
-  $('#pvWith', host)?.addEventListener('click', () => {
-    const ids = [...new Set([...plan.steps.map((s) => s.tx), ...conflictTx])];
-    close(); previewSheet({ tx_ids: ids });
-  });
-  $('#pvGo', host)?.addEventListener('click', async (ev) => {
-    if (project !== S.projectId) { close(); return; }
-    const button = ev.currentTarget;
-    button.disabled = true;
-    try {
-      const r = await api(`/projects/${encodeURIComponent(S.projectId)}/history/revert`, { method: 'POST', body: JSON.stringify({ tx_ids: plan.steps.map(s => s.tx), base_revision: plan.base_revision }) });
-      close();
-      const name = sel.parent?'这一项':sel.job_id ? '任务的全部修改' : `步骤 ${r.reverted.join('、')}`;
-      toast(`已${verb}${sel.parent?'这一项':sel.restoring ? what : name}，生成 ${r.tx}`, { kind: 'ok' });
-      refreshHistory({ soon: false });
-    } catch (e) {
-      // Something changed between preview and confirm: show the new reason, nothing was applied.
-      if (e.info?.plan) { close(); showPlan(sel, e.info.plan); toast('没有撤销：文档在预览之后有了冲突的改动', { kind: 'err' }); }
-      else { toast(e.message, { kind: 'err' }); button.disabled = false; }
+// The picker names the original action. The plan describes its inverse.
+function partLabel(p) {
+  if (!p.element_id || p.kind === 'change') return p.text;
+  const added = p.available === (p.kind === 'remove');
+  return (added ? words('新增','Added') : words('删除','Removed')) + ' ' +
+    p.text.replace(/^(删除 |恢复被删除的 )/, '');
+}
+
+function showPlan(sel, initial) {
+  const project = S.projectId, origin = { id: S.slideId, selection: S.selection, region: S.region };
+  const parts = !sel.job_id && !sel.restoring && !sel.all ? initial.parts : null;
+  const picked = new Set(), canvas = $('#canvas'), app = $('#app');
+  const ghost = document.createElement('div');
+  ghost.className = 'pv-ghosts';
+  let plan, restoring = !!sel.restoring, pages, current, selection, seq = 0, busy = false, committed = false;
+  const key = p => p.restore || p.tx;
+  const {host,close} = openSheet(`
+    <aside class="pv-picker">
+      <header><h2>${words('逐项撤销 / 恢复','Undo / restore by item')}</h2>
+        <button class="icon-btn" data-close aria-label="关闭">${I.close}</button></header>
+      <div class="pv-info" role="status"></div>
+      <div class="pv-parts">${parts ? parts.map((p,i)=>`<button class="pv-item" data-part="${i}" aria-pressed="false">
+        <span>${p.available ? words('撤销','Undo') : words('恢复','Restore')}</span>
+        <strong data-user>${esc(partLabel(p))}</strong><small>${p.slide ? words('第 '+p.slide+' 页','Slide '+p.slide) : ''}</small>
+      </button>`).join('') : ''}</div>
+      <div class="pv-errors" role="alert" hidden></div>
+      <footer>${parts?.some(p=>p.available) ? `<button class="btn sm" id="pvAll">${words('选择剩余全部','Select remaining')}</button>` : ''}
+        ${parts ? `<button class="btn sm ghost" id="pvClear">${words('清空选择','Clear selection')}</button>` : ''}
+        <button class="btn sm" data-close>取消</button></footer>
+    </aside>
+    <div class="pv-bar" hidden>
+      <div class="pv-nav">
+        <button type="button" data-dir="-1" aria-label="${words('上一处','Previous slide')}">${I.up}</button>
+        <span aria-live="polite"></span>
+        <button type="button" data-dir="1" aria-label="${words('下一处','Next slide')}">${I.down}</button>
+      </div>
+      <button type="button" id="pvGo"></button>
+      <button type="button" class="pv-dismiss" data-close aria-label="取消" title="取消">${I.close}</button>
+    </div>`, {
+      onEscape: () => busy,
+      onClose() {
+        ++seq;
+        closePreview = null;
+        observer.disconnect();
+        ghost.remove();
+        canvas.classList.remove('pv-active');
+        app.inert = false;
+        if (project !== S.projectId) return;
+        const target = committed ? pages?.[current]?.id : origin.id;
+        const slide = view()?.slides.find(s => s.id === target);
+        if (!slide) return;
+        A.gotoSlide(target);
+        const ids = committed ? selection : origin.selection;
+        A.select(ids.filter(id => slide.elements.some(e => e.id === id)), {region: committed ? null : origin.region});
+      }
+    });
+  closePreview = close;
+  const bar = $('.pv-bar',host), go = $('#pvGo',host), nav = $('.pv-nav',bar), picker = $('.pv-picker',host);
+  const info = $('.pv-info',picker), list = $('.pv-parts',picker), errors = $('.pv-errors',picker);
+  const rows = $$('[data-part]',list), observer = new ResizeObserver(position);
+  const card = $('.sheet-card',host);
+  card.setAttribute('aria-label', $('h2',picker).textContent);
+  app.inert = true;
+  canvas.classList.add('pv-active');
+  $('#scaler').append(ghost);
+  observer.observe(canvas); observer.observe(bar);
+  host.onpointerdown = e => { if (e.target === host && !busy) close(); };
+  const live = () => closePreview === close && project === S.projectId;
+  function position() {
+    if (!live()) return;
+    const bounds = canvas.getBoundingClientRect();
+    const panel = $('#panel').getBoundingClientRect();
+    picker.style.width = Math.max(260,panel.width)+'px';
+    picker.style.top = panel.top+'px';
+    if (bar.hidden) return;
+    const rect = $('#scaler').getBoundingClientRect();
+    const scale = rect.width / 1280, {x,y,w,h} = pages[current].box;
+    const width = bar.offsetWidth, height = bar.offsetHeight;
+    const left = clamp(rect.left+(x+w/2)*scale-width/2,bounds.left+6,bounds.right-width-6);
+    const below = rect.top+(y+h)*scale+10;
+    const above = rect.top+y*scale-height-10;
+    const top = below+height <= bounds.bottom-5 ? below : above;
+    bar.style.left = left+'px';
+    bar.style.top = clamp(top,bounds.top+5,bounds.bottom-height-5)+'px';
+  }
+  function focusPage(index) {
+    current = index;
+    const page = pages[index], slide = view().slides.find(s => s.id === page.id);
+    const selected = new Set(page.items.map(c=>c.element_id).filter(Boolean));
+    selection = [...selected];
+    const els = slide?.elements.filter(e=>selected.has(e.id)) || [];
+    const missing = page.items.flatMap(c=>c.ghost_page || (c.ghost ? [c.ghost] : []));
+    const whole = page.items.some(c=>!c.element_id);
+    const targets = [...els, ...missing];
+    page.box = !whole && targets.length ? A.union(targets) : {x:0,y:0,w:1280,h:720};
+    if (slide) A.gotoSlide(slide.id);
+    A.select(els.map(e=>e.id), {region: !els.length && page.id && slide ? page.box : null});
+    ghost.replaceChildren();
+    ghost.classList.toggle('pv-missing-page', !slide && !!page.id);
+    for (const c of page.items) {
+      if (c.ghost) outline(ghost, c.ghost, 'pv-ghost', c.text.replace(/^恢复被删除的 /, ''));
+      for (const b of c.ghost_page || []) outline(ghost,b,'pv-ghost');
     }
+    if (page.id && (whole || (els.length && missing.length))) outline(ghost,page.box,'pv-union');
+    const {x,y,w,h} = page.box, rect = $('#scaler').getBoundingClientRect(), bounds = canvas.getBoundingClientRect(), s = rect.width/1280;
+    if (rect.left+x*s<bounds.left || rect.top+y*s<bounds.top || rect.left+(x+w)*s>bounds.right || rect.top+(y+h)*s>bounds.bottom) fitView();
+    nav.hidden = pages.length < 2;
+    $('span',nav).textContent = page.no ? words('第 '+page.no+' 页','Slide '+page.no) : words('文稿','Deck');
+    $$('[data-dir]',nav).forEach(b => b.disabled = !pages[index + Number(b.dataset.dir)]);
+    bar.hidden = false;
+    position();
+  }
+
+  function display(next, wanted) {
+    plan = next;
+    errors.hidden = plan.ok;
+    if (!plan.ok) {
+      info.textContent = words('请核对冲突或重新选择。','Review the conflicts or change the selection.');
+      errors.innerHTML = [...plan.conflicts.map(c=>[c.tx, c.desc, c.labels.slice(0,4).join('、')].join(' · ')),
+        ...plan.problems.map(p=>p.message)].map(s=>'<p>'+esc(s)+'</p>').join('');
+      const ids = plan.conflicts.filter(c=>c.kind !== 'unknown').map(c=>c.tx);
+      if (!restoring && ids.length && !plan.problems.length) {
+        const tx_ids = [...new Set([...plan.steps.map(s=>s.tx), ...ids])];
+        const more = document.createElement('button');
+        more.className = 'btn sm';
+        more.textContent = words('连同这些修改一起预览','Include conflicting edits in preview');
+        more.onclick = () => { close(); previewSheet({tx_ids,all:true}); };
+        errors.append(more);
+      }
+      return;
+    }
+    const byPage = new Map();
+    for (const c of plan.changes) {
+      if (!byPage.has(c.slide_id)) byPage.set(c.slide_id, {id:c.slide_id, no:c.slide, items:[]});
+      byPage.get(c.slide_id).items.push(c);
+    }
+    pages = [...byPage.values()].sort((a,b)=>(a.no || Infinity)-(b.no || Infinity));
+    if (!pages.length) return;
+    if (!parts) list.innerHTML = plan.changes.map(c=>`<p>${c.slide ? `<small>第 ${c.slide} 页</small> ` : ''}${esc(c.text)}</p>`).join('');
+    const n = plan.changes.length;
+    const across = pages.filter(p=>p.id).length;
+    info.textContent = words(`已选 ${n} 项${across>1?' · 共 '+across+' 页':''}。`,`${n} selected`) +
+      (parts && restoring && picked.size < n ? words('同批撤销的项目会一起恢复。',' Items undone together are restored together.') : '') +
+      (plan.changes.some(c=>c.ghost || c.ghost_page) ? words('虚线标出原位置。',' Dashed outlines show original positions.') : '');
+    go.innerHTML = (restoring ? I.redo : I.undo) + (restoring ? words('确认恢复','Restore') : words('确认撤销','Undo')) + (n>1 ? ` (${n})` : '');
+    focusPage(Math.max(0,pages.findIndex(p=>p.id === wanted)));
+  }
+  const clear = () => {
+    seq++;
+    plan = null;
+    errors.hidden = bar.hidden = true;
+    ghost.replaceChildren(); ghost.classList.remove('pv-missing-page');
+    A.select([]);
+    rows.forEach((row,i)=>row.setAttribute('aria-pressed',String(picked.has(key(parts[i])))));
+    info.textContent = words('点选一项定位到画布，可连续选择多项。','Select one or more items to locate them on the slide.');
+  };
+  async function choose(wanted) {
+    clear();
+    if (!picked.size) return;
+    if (picked.size>2000) {info.textContent = words('一次最多选择 2000 项。','Select up to 2000 items.'); return;}
+    const version = seq;
+    try {
+      const next = await preview({tx_ids:[...picked]});
+      if (live() && seq === version) display(next,wanted);
+    } catch (e) { if (live() && seq === version) info.textContent = e.message; }
+  }
+  rows.forEach((row,i)=>row.onclick=()=>{
+    const p = parts[i], id = key(p);
+    if (!!p.restore !== restoring) picked.clear();
+    restoring = !!p.restore;
+    if (picked.has(id)) picked.delete(id); else picked.add(id);
+    choose(picked.has(id) ? p.slide_id : S.slideId);
   });
+  $('#pvClear',host)?.addEventListener('click',()=>{ picked.clear(); clear(); });
+  $('#pvAll',host)?.addEventListener('click',()=>{
+    picked.clear(); restoring = false;
+    parts.filter(p=>p.available).forEach(p=>picked.add(key(p)));
+    clear();
+    display(initial,S.slideId);
+  });
+  $$('[data-dir]',nav).forEach(b => b.onclick=()=>focusPage(current + Number(b.dataset.dir)));
+  go.onclick = async () => {
+    if (!live() || busy || !plan?.ok) return;
+    busy = true;
+    card.inert = true;
+    try {
+      const r = await api(`/projects/${encodeURIComponent(project)}/history/revert`, { method: 'POST', body: JSON.stringify({ tx_ids: plan.steps.map(s => s.tx), base_revision: plan.base_revision }) });
+      if (!live()) return;
+      committed = true;
+      close();
+      toast((restoring ? words('已恢复','Restored') : words('已撤销','Undone')) + ' · ' + r.tx, { kind:'ok' });
+      refreshHistory({soon:false});
+    } catch (e) {
+      if (!live()) return;
+      card.inert = busy = false;
+      if (e.info?.plan) { clear(); display(e.info.plan); }
+      else toast(e.message, {kind:'err'});
+    }
+  };
+  if (parts) clear(); else display(initial,S.slideId);
+  position();
+  (rows[0] || (!bar.hidden && go) || $('[data-close]',host)).focus();
 }
 
 // Current page changed: the 当前页 filter follows it.

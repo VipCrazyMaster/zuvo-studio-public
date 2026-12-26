@@ -27,7 +27,7 @@ const contest = /国赛|竞赛|创赛|双创|创新创业|创新大赛|挑战杯
 const evidenceExamples = [
   [/设备|工业|制造|机器人|硬件|新材料|机械|储能|电源|hardware|manufacturing|robotics/i,
     '工程项目可把整机、局部、结构变化与同工况实测配对。让引线落到具体零件，注明基线、单位和改进值。'],
-  [/农业|助农|种植|乡村|农村|农户|田间|养殖|agricultur|farming/i,
+  [/农业|助农|种植|乡村|农村|农户|农机|田间|水稻|稻田|果园|养殖|agricultur|farming|paddy|rice field/i,
     '农业项目可沿种植、加工、收购定位损耗。用同季同面积的产量、投入和净收益对照，交代地块与样本差异。'],
   [/非遗|文化|博物馆|文物|陶瓷|工艺美术|文旅|文创|heritage|museum|craft/i,
     '文化项目可从器物的真实形态、工序或场景提取字形与边饰。把来源实物、改变的细节与观众体验放在一起。'],
@@ -37,25 +37,29 @@ const evidenceExamples = [
     '数字产品可沿一次真实任务展示界面、输入、关键操作和输出。比较同一任务的时间、正确率或留存，说明样本与统计周期。'],
 ];
 
-export function competitionFocus(instruction, subject = '') {
+export function competitionFocus(instruction, subject = '', enabled = false) {
   // A thesis defense or a travel brief alone should not activate pitch guidance.
   if (/(?:不要|不用|拒绝|取消|去掉|不做|不按|不套用|非)\s*(?:套用|采用|使用)?\s*(?:国赛|双创|竞赛|创赛|路演)(?:风格|风|稿|模板|版式|排版)?/i.test(instruction)) return;
   const task = instruction + ' ' + subject;
-  if (!contest.test(task)) return;
+  if (/\b(?:no|without|avoid|skip|do not use) (?:a |the )?(?:competition|pitch)(?: style| mode| deck)?\b/i.test(instruction)) return;
+  if (!enabled && !contest.test(task)) return;
   const examples = evidenceExamples.filter(([match]) => match.test(task)).slice(0, 2);
   return examples.map(([, advice]) => advice).join('') ||
     '先找到叙事中能被核对的变化。以同一对象的前后状态、用户任务或对照数据说明价值，区分交付、意向与预测。';
 }
 
-export function creativeBrief(job, choice) {
+export function creativeBrief(job, choice, theme) {
   const text = briefFor(job);
-  const focus = competitionFocus(text, job.animation_brief?.theme);
+  const focus = competitionFocus(text, job.animation_brief?.theme, theme?.competition === true);
   return {
     requirements:designContract,components:componentRule,
     ...(focus ? {competition:[
       '先读赛道要求、已有证据和听众问题，区分主讲与备查。按问题组织页序，保留项目特有的叙事。选题变化时，从实际对象与材料重新构思，比较不同构图，不能只换色换字。用户指定的模板、字体和动效优先。',
       '封面先确定最能说明价值的动作或关系，短题名有力度，副题说清为谁解决什么。试排真实字形，缩小看轮廓，放大查字距和主体遮挡。按题材搭配字重与数字，装饰用于标出归属、方向、层次或差值。避免固定书法、色板、栏位和图数。',
       '内页先让评委读懂结论，再沿对齐关系核对证据。将原物和特写、步骤和结果、基线和差值或预算与算式就近排放。避免靠缩小字号、重复照片、堆字和分屏凑页。保持全稿的字阶与对齐，随论证任务变换画面。缺材料按用户要求留可编辑空位，绝不虚构试验、凭证、团队和订单。',
+      '区分整稿识别和单页论证。全稿可以有稳定的项目标志、章节导航、双色分题和与题材相关的边饰。调整重复版式时保留这些层次，改变的是证据主体及阅读路径。制作国赛整稿时可用 jury- 组件。优先试排封面、关键技术页和测算页，再铺开整稿。封面呈现项目交付物，放大图的引线落在对应部位，表内数据与图中差值互相核对。只需正文的微调不触发整套重排。',
+      '评委应能在缩略图上看出本页要回答的问题。页内保留一个最突出的判断，整稿只在需要定位时保留简短章节导航。可把同类材料裁成同尺度并排，图注贴近各自对象。跨页沿用颜色含义，遇到关键差异再用强调色。核验页把样本、对照条件、结果和原始凭据放在同一视野，经营页分清单价、用量、成本和回款周期。只选与这页问题相关的材料。',
+      '选一个有代表性的密集内页先试读。标题讲判断，正文选择清楚的中文正文字体，数字与单位按实际字高配对。验证条件可直接贴着材料，跨行比较用原生 table，tableStyle 选 rules 横线表、bands 隔行底色或 comparison 重点列，emphasisColumn 从 0 计。投屏检查换行、字重、列宽、图底透字。收尾可以留给实物、原始凭据、算例或行动，不固定加底条。',
       noPictures(text) ? '按纯文字或无图约束，用字阶与对齐呈现依据。' : focus,
       '条件允许时可先用 SVG 试排复杂图文，再将文字、图表、表格、照片和路径分别转为原生可编辑对象。特殊题字可按需保留矢量轮廓并交代编辑边界。不可整页贴图。没有 SVG 工具可直接原生排版。',
       requestsStatic(text) ? '按要求保留静态。' : '让动效跟随论证，按材料需要选择局部揭示、同尺度对比、过程推进等不同机制，停留画面也要完整可读。',
@@ -286,7 +290,8 @@ export function firstDraftIssues(project, job, plan) {
   }
   if (statik) return issues;
   // Count distinct visual mechanisms, not the directions of a single wipe.
-  if (/(竞赛|国赛|创赛|大赛|路演|答辩|多种(?:的)?(?:动画|动效)|不同(?:的)?(?:动画|动效))/.test(text) &&
+  const pitch = competitionFocus(text, job.animation_brief?.theme, deck.theme?.competition === true);
+  if ((pitch || /(大赛|答辩|多种(?:的)?(?:动画|动效)|不同(?:的)?(?:动画|动效))/.test(text)) &&
       !/(?:仅|只)(?:用|使用|要|做)?(?:一种|一个|淡入|平滑)|统一用|不要多种/.test(text)){
     const effects=new Set();
     for(const slide of deck.slides){

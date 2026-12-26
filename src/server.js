@@ -298,10 +298,10 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
         const readJsonFile = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
         if (!parts[3] && req.method === 'GET') return send(res, 200, { meta: readJsonFile(path.join(rdir, 'meta.json'), {}), index: readJsonFile(path.join(rdir, 'index.json'), {}), feedback: readJsonFile(fbFile, {}) });
         if (parts[3] === 'img' && req.method === 'GET') {
-          if (!/^[A-Za-z0-9_-]{1,40}$/.test(parts[4] || '') || !/^(cover|sheet|\d{2})\.jpg$/.test(parts[5] || '')) throw new RuntimeError('NOT_FOUND', 'no such image');
+          if (!/^[A-Za-z0-9_-]{1,40}$/.test(parts[4] || '') || !/^(cover|sheet|\d{2})\.(jpg|png)$/.test(parts[5] || '')) throw new RuntimeError('NOT_FOUND', 'no such image');
           const f = path.join(rdir, parts[4], parts[5]);
           if (!f.startsWith(rdir + path.sep) || !fs.existsSync(f)) throw new RuntimeError('NOT_FOUND', 'no such image');
-          return send(res, 200, fs.readFileSync(f), { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' });
+          return send(res, 200, fs.readFileSync(f), { 'content-type': parts[5].endsWith('.png')?'image/png':'image/jpeg', 'cache-control': 'private, max-age=3600' });
         }
         if (parts[3] === 'feedback' && req.method === 'POST') {
           const b = await readJson(req);
@@ -332,6 +332,7 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
         const pages = (want.length ? want : KINDS).map((kind) => {
           if(Object.hasOwn(visualCatalog,kind)){
             const item=visualCatalog[kind];
+            if(kind.startsWith('pitch-')||kind.startsWith('jury-'))return {kind,name:item.name,relation:item.relation,slots:item.slots,background:item.background,elements:[]};
             const elements=nativePart(kind,'pv',kind==='part-study'?{key:url.searchParams.get('key')||'063.02'}:{});
             return {kind,name:item.name,relation:item.relation,background:item.background||'071D40',elements};
           }
@@ -420,11 +421,15 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
           ...(transport==='studio' && url.searchParams.get('trash')==='1'?{trash:store.trashed()}:{}) });
         if (req.method === 'POST') { const b = await readJson(req); const p = store.create(b); return send(res, 201, p.snapshot()); }
       }
-      if(parts.length===4 && ['trash','restore'].includes(parts[3]) && req.method==='POST'){
+      if(parts.length===4 && ['trash','restore','purge'].includes(parts[3]) && req.method==='POST'){
         if(transport!=='studio'||!req.headers['x-zppt-token']||req.headers.origin!=='http://'+req.headers.host)
           throw new RuntimeError('FORBIDDEN','请从本机 Studio 的项目菜单操作。');
         const b=await readJson(req,1024);
         if(b?.confirm!==parts[2])throw new RuntimeError('INVALID','请核对文稿。');
+        if(parts[3]==='purge'){
+          if(b.permanent!==true)throw new RuntimeError('INVALID','请确认彻底删除。');
+          return send(res,200,store.purge(parts[2],b.key));
+        }
         return send(res,200,parts[3]==='trash'?store.trash(parts[2],b.revision):store.restore(parts[2],b.key));
       }
       const project = store.get(parts[2]);
@@ -749,7 +754,7 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
               throw new RuntimeError('FORBIDDEN','请在 Studio 里选择动画。');
             request.animation_brief=resolveBrief(request.animation_brief,motionLibrary(),gallery,project.deck,request.instruction,!['deck','slides'].includes(request.scope_kind));
           }
-          return send(res,201,project.publicJob(project.createJob(request)));
+          return send(res,201,project.publicJob(project.createJob(request,{studio:transport==='studio'})));
         }
         if(parts[4] && parts[5]==='materials' && parts.length===6 && m==='POST'){
           const job=project.jobs.find(j=>j.id===parts[4]);
@@ -781,7 +786,7 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
           if (agentId) registry.touch(agentId, { transport });
           return send(res, 200, await project.readAttachment(parts[4], parts[6], { agent_id: agentId, section: url.searchParams.has('section') ? Number(url.searchParams.get('section')) : null, offset: url.searchParams.get('offset'), max_chars: url.searchParams.get('max_chars') }));
         }
-        if (parts[4] && parts[5] === 'route' && m === 'POST') { const b = await readJson(req); return send(res, 200, project.rerouteJob(parts[4], b.routing, b.actor)); }
+        if (parts[4] && parts[5] === 'route' && m === 'POST') { const b = await readJson(req); return send(res, 200, project.rerouteJob(parts[4], b.routing, b.actor,{studio:transport==='studio'})); }
         if (parts[4] && !parts[5] && m === 'GET') {
           const job = project.jobs.find((j) => j.id === parts[4]);
           if (!job) throw new RuntimeError('NOT_FOUND', `job ${parts[4]} not found in project ${project.id}`);

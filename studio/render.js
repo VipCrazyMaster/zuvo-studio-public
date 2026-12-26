@@ -2,6 +2,7 @@
 // Pure DOM, no framework. Units: stage px (1280x720).
 
 import {titleLayout,renderCover} from './cover-type.js';
+import { tableCell } from './table-style.js';
 import { pathToSvg } from './path.js';
 import { cssWeight, resolveType } from './fonts.js';
 
@@ -307,12 +308,19 @@ export function renderElement(el, theme, { assetUrl, background } = {}) {
       }
       el.rows.forEach((row, ri) => {
         const tr = document.createElement('tr');
-        row.forEach((cell) => {
+        row.forEach((cell, ci) => {
           const td = document.createElement(ri === 0 && el.header !== false ? 'th' : 'td');
           td.textContent = cell;
-          td.style.borderColor = hex(el.borderColor || 'D0D7DE');
-          if (ri === 0 && el.header !== false) { td.style.background = hex(el.headerFill || theme.colors.primary); td.style.color = hex(el.headerColor || 'FFFFFF'); }
-          else td.style.color = hex(el.color || theme.colors.text);
+          const paint = tableCell(el,theme,ri,ci);
+          if (paint) {
+            Object.assign(td.style,{border:'none',borderBottom:paint.weight*4/3+'px solid '+hex(paint.rule),
+              background:hex(paint.background),color:hex(paint.color),textAlign:paint.align,
+              fontWeight:paint.bold?'700':'400',padding:'4px 9px'});
+          } else {
+            td.style.borderColor = hex(el.borderColor || 'D0D7DE');
+            if (ri === 0 && el.header !== false) { td.style.background = hex(el.headerFill || theme.colors.primary); td.style.color = hex(el.headerColor || 'FFFFFF'); }
+            else td.style.color = hex(el.color || theme.colors.text);
+          }
           tr.appendChild(td);
         });
         table.appendChild(tr);

@@ -101,6 +101,12 @@ The eight silent motion loops use original animated light, water and weather ele
 
 The crane (`m-8c16f15af345e4.png`), mountain lake (`m-a6fefc3977041f.png`) and foreground elements (`m-abb3c0b46ae65c.png`) were generated for the Studio illustration studies. The gallery uses the same source images for the static compositions and their animated examples.
 
+### Competition example artwork
+
+The three illustrations in the fictional rice inspection example were generated for Zuvo Studio. The aerial cover is `m-07f073bb09b006.png`, the equipment and workflow sheet is `m-fa51b0ce04649f.png`, and the background texture is `m-e0c3e339b14fb4.png`. The demo numbers are illustrative. These assets do not document a real deployment.
+
+The example title artwork in `studio/rice-lettering.js` uses the bundled [Ma Shan Zheng](studio/typefaces/mashanzheng/OFL.txt) and [Smiley Sans Oblique](studio/typefaces/smiley/OFL.txt) typefaces. Both distributions include the original font files and license notices. The separate visual reference collection is accessed on demand and is not part of this source distribution.
+
 ## Windows desktop distribution
 
 The Windows x64 setup includes Node.js 24.18.0 with its license and bundled notices in `LICENSE-Node.txt`. Project dependencies retain their license files. The desktop client includes the Microsoft.Web.WebView2 1.0.4370.26 WinForms, Core and loader binaries under the terms in `LICENSE-WebView2.txt` and `NOTICE-WebView2.txt`. It uses the system WebView2 Runtime. NSIS builds the installer and its license is included in `LICENSE-NSIS.txt`. DeepSeek Harness and Codex are separate local applications and are not redistributed.

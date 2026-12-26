@@ -21,7 +21,7 @@ const focus=()=>{
 };
 const owner=managed?await claimWindow(focus):null;
 if(managed&&!owner)process.exit(0);
-const {startServer}=await import('../../src/server.js');
+const {startServer,studioConfig}=await import('../../src/server.js');
 fs.mkdirSync(home,{recursive:true});
 if(managed){
   const tmp=path.join(home,'Temp');
@@ -41,6 +41,8 @@ if(port&&previous.pid){
 }
 let chooseSave;
 const service=await startServer({
+  // Use Harness for unconfigured desktop projects. Preserve explicit targets.
+  studio:studioConfig({ZPPT_STUDIO_TARGET:'deepseek-harness',...process.env}),
   chooseSave: managed ? (...args)=>chooseSave ? chooseSave(...args) : null : undefined,
   home,port,host:'127.0.0.1',fallbackToFreePort:true,onShutdown:()=>process.exit(0)
 });

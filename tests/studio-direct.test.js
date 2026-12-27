@@ -9,6 +9,7 @@ import { startServer } from '../src/server.js';
 import { client } from '../src/client.js';
 import { launchBrowser } from './helpers/browser.js';
 import { AppServer } from '../src/bridge/codex.js';
+import { encodePng } from '../src/components/png.js';
 
 const sampleModels = [
   { model: 'model-one', displayName: 'One', isDefault: true, defaultReasoningEffort: 'fast',
@@ -164,6 +165,72 @@ test('direct session connects once, waits without a turn and enforces project, l
   assert.equal(project.jobs[1].status, 'cancelled');
   assert.equal((await (await api('disconnect')).json()).phase, 'off');
   assert.equal(rpc.closed, true);
+});
+
+test('native ImageGen uses an isolated turn on the selected account and only the active Studio job can import the result',async t=>{
+  const {api,project,opens,srv,queue,c}=await setup(t);
+  await api('connect');
+  await until(()=>project.codex?.phase==='ready');
+  const [rpc]=opens, request=rpc.request.bind(rpc);
+  const data=encodePng(32,24,()=>[30,120,200,255]).toString('base64');
+  let generated=0;
+  rpc.request=async(method,params)=>{
+    if(method==='modelProvider/capabilities/read')return {imageGeneration:true};
+    if(method==='turn/start' && params.threadId!=='session'){
+      generated++;
+      assert.equal(params.input[0].text,generated===1?'云海插画':'森林插画');
+      const threadId=params.threadId,turnId='illustration';
+      for (const id of ['other',turnId]) rpc.emit('notification',{method:'item/completed',params:{
+        threadId,turnId:id,item:{type:'imageGeneration',status:'completed',result:id===turnId?data:'bad'}}});
+      rpc.emit('notification',{method:'turn/completed',params:{threadId,turn:{id:turnId,status:'completed'}}});
+      return {turn:{id:turnId}};
+    }
+    return request(method,params);
+  };
+  const res=await fetch(srv.info.url+'/api/projects/here/jobs',{method:'POST',
+    headers:{origin:srv.info.url,'x-zppt-token':srv.info.token,'x-zppt-client':'studio'},
+    body:JSON.stringify({instruction:'本页插入创意插画',slide_id:'s1',routing:{mode:'manual',target_agent_id:'codex'},
+      image_generation:{source:'codex'}})});
+  assert.equal(res.status,201);
+  await until(()=>project.codex.active?.turn);
+  assert.deepEqual(rpc.turns[0].context.image_generation,{model:'Codex ImageGen'});
+  const result=await rpc.invoke('generate_image',{prompt:'云海插画'});
+  assert.equal(result.success,true,JSON.stringify(result));
+  assert.equal(rpc.threads[0].config.features.image_generation,false);
+  assert.equal(rpc.threads[1].config.features.image_generation,true);
+  assert.equal(rpc.threads[1].sandbox,'read-only');
+  assert.deepEqual(rpc.threads[1].dynamicTools,[]);
+  const asset=JSON.parse(result.contentItems[0].text);
+  assert.equal(fs.readFileSync(project.resolveAsset(asset.src),'base64'),data);
+  assert.equal((await rpc.invoke('generate_image',{prompt:'森林插画'})).success,true);
+  rpc.finish();
+  await until(()=>!project.codex.active);
+  const next=await queue();
+  await until(()=>rpc.turns.length===2);
+  assert.equal((await rpc.invoke('generate_image',{prompt:'云海插画'},'turn2')).success,false);
+  await c.cancelJob('here',next.id);
+  assert.equal(generated,2);
+});
+
+test('a CLI key login cannot use native ImageGen even when the provider advertises it',async t=>{
+  const {api,project,opens,srv}=await setup(t,true,options=>{
+    const rpc=new Fixture(options,true);
+    const request=rpc.request.bind(rpc);
+    rpc.request=async(method,params)=>{
+      if (method==='account/read') return {account:{type:'apiKey'}};
+      if (method==='modelProvider/capabilities/read') return {imageGeneration:true};
+      return request(method,params);
+    };
+    return rpc;
+  });
+  await api('connect');
+  await until(()=>project.codex.phase==='ready');
+  assert.equal((await (await api('connect')).json()).nativeImageGen,false);
+  const response=await fetch(srv.info.url+'/api/projects/here/api-agent',{method:'POST',
+    headers:{origin:srv.info.url,'x-zppt-token':srv.info.token,'x-zppt-client':'studio'},
+    body:JSON.stringify({action:'generate-image',target:'codex',image_generation:{source:'codex'},prompt:'山谷'})});
+  assert.equal(response.status,400);
+  assert.equal(opens[0].turns.length,0);
 });
 
 test('unavailable login never consumes a queued job', async t => {

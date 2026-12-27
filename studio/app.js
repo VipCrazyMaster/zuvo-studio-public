@@ -21,6 +21,7 @@ import {openCallouts} from './callouts.js';
 import {renderMaterials,materialsSheet} from './materials-folder.js';
 import { wakeHtml, bindWake, receiveConnection, renderConnection } from './wake.js';
 import { apiSettings, renderApi, resetApi } from './review.js';
+import { renderImages, resetImages, taskImages } from './image-generation.js';
 import { deliverySheet,reviewQuality } from './delivery.js';
 import { setupTimeline } from './timeline.js';
 import { modelTrace } from './codex-models.js';
@@ -73,6 +74,7 @@ async function openProject(id) {
   S.es?.close(); S.es = null; S.connected = false;
   S.live = null; S.flash.clear(); S.sessions = {}; S.waking = '';
   resetApi();
+  resetImages();
   if (S.projectId && S.projectId !== id) {
     S.animationBrief=null;
     ATT.resetForProject(); $('#composerInput').value=''; autosize();
@@ -790,6 +792,7 @@ onRender('route', () => {
     b.disabled = !!S.modelUpdate;
   }
   dock.classList.toggle('cx-dock', direct);
+  renderImages(direct);
   $('#attachBtn').hidden=false;
   renderMaterials();
   if (S.provider === 'api') $('#steerChk').checked = false;
@@ -879,12 +882,14 @@ async function send() {
   sending = true;
   const project=S.projectId, provider=S.provider, materials=S.materials?.ref;
   const scope=JSON.stringify(A.effectiveScope());
+  const images=taskImages(reference,A.effectiveScope());
   input.readOnly = true; $('#composerSend').disabled = true;
   try {
     const st=await ATT.prepare();
     if (!st) return;
     if (st.block) {toast(st.block,{kind:'err'});return;}
-    if (project!==S.projectId || reference!==S.animationBrief || provider!==S.provider || materials!==S.materials?.ref || scope!==JSON.stringify(A.effectiveScope())) {
+    if (project!==S.projectId || reference!==S.animationBrief || provider!==S.provider || materials!==S.materials?.ref ||
+        images!==taskImages(reference,A.effectiveScope()) || scope!==JSON.stringify(A.effectiveScope())) {
       toast('范围、模型或素材目录已变化，附件已保留，请确认后重新发送。',{kind:'err'});return;
     }
     if (await A.sendInstruction(text,{steer:$('#steerChk').checked,attachments:st.ids,reference}) && project===S.projectId){
@@ -994,11 +999,13 @@ window.zuvoClosing = () => {
 };
 addEventListener('beforeunload', (e) => { if (S.store?.pending.length || S.store?.draft.size) { S.store.flush(); e.preventDefault(); } });
 
-$('#hubBtn').onclick = () => openHub({ library:openLibrary, onUse:async result => {
+const displayDesignHub=(initial={})=>openHub({initial,library:openLibrary,onUse:async result=>{
   if (result.project !== S.projectId) await switchProject(result.project);
   else await resync();
   A.gotoSlide(result.slides[0]);
 } });
+$('#hubBtn').onclick=()=>displayDesignHub();
+addEventListener('zuvo:hub',e=>displayDesignHub(e.detail));
 
 $('#openPptx').innerHTML = I.upload + '<span>导入 PPTX</span>';
 $('#openPptx').onclick = () => pickPptx();

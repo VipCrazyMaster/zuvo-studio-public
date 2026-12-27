@@ -35,6 +35,7 @@ import { createShowcase } from './showcase.js';
 import { wakeCodex } from './app/codex-wake.js';
 import { saveCopy } from './app/save-copy.js';
 import { ApiAgent } from './bridge/api-agent.js';
+import { prepareJobImages } from './bridge/image-generation.js';
 import { StudioDsh, dshState } from './bridge/studio-dsh.js';
 import { WorkspaceFonts } from './app/workspace-fonts.js';
 import { StudioCodex, codexState } from './bridge/studio-codex.js';
@@ -754,7 +755,14 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
               throw new RuntimeError('FORBIDDEN','请在 Studio 里选择动画。');
             request.animation_brief=resolveBrief(request.animation_brief,motionLibrary(),gallery,project.deck,request.instruction,!['deck','slides'].includes(request.scope_kind));
           }
-          return send(res,201,project.publicJob(project.createJob(request,{studio:transport==='studio'})));
+          const {image_generation, ...jobInput} = request;
+          if (image_generation && (!builtins || transport!=='studio' || !req.headers['x-zppt-token'] ||
+              req.headers.origin!=='http://'+req.headers.host))
+            throw new RuntimeError('FORBIDDEN','请在本机 Studio 中设置生图模型。');
+          const bindImages = prepareJobImages(project,jobInput,image_generation);
+          const job = project.createJob(jobInput,{studio:transport==='studio'});
+          bindImages?.(job);
+          return send(res,201,project.publicJob(job));
         }
         if(parts[4] && parts[5]==='materials' && parts.length===6 && m==='POST'){
           const job=project.jobs.find(j=>j.id===parts[4]);
@@ -806,8 +814,7 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
   // are synchronous and atomic, so there is nothing left to flush.
   const close = () => (closing ||= new Promise((r) => {
     clearInterval(sweeper);
-    const cleaning=quality.close();
-    hub.close();
+    const cleaning=Promise.all([quality.close(),hub.close()]);
     codex.close();
     dsh.close();
     windowTracker?.close();

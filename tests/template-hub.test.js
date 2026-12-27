@@ -211,3 +211,83 @@ test('silent H.264: separate consent, metadata removal, media playback and nativ
   const out=await c.export(project);
   assert.ok(out.bytes>100000);
 });
+
+test('uncommitted previews never create drafts; unapproved images stay transparent and opt-in text stays editable',async t=>{
+  const {p,srv,id,c,home}=await fixture(t);
+  const lib=new TemplateLibrary(home,srv.store);
+  const n=lib.list().length;
+  const opts={scope:'deck',revision:p.deck.revision};
+  const inspected=lib.inspect(id,opts);
+  assert.equal(lib.list().length,n);
+  assert.equal(inspected.images.length,1);
+  assert.ok(!JSON.stringify(inspected.scene).includes('山间的光'));
+  const preview=await c.buildTemplate({...opts,project:id,fields:{e3:{keep:true}}});
+  const {blank}=await import('../src/hub/codec.js');
+  const {inflateSync}=await import('node:zlib');
+  const raw=inflateSync(blank.subarray(41,41+blank.readUInt32BE(33)));
+  assert.ok(raw.every(x=>x===0));
+  const d=unpack(await c.downloadTemplate(preview.id));
+  assert.equal(d.assets.length,1);
+  assert.equal(d.assets[0].data,blank.toString('base64'));
+  assert.equal(d.scene.slides[0].elements[2].text,'山间的光');
+  assert.equal(d.variables.find(v=>v.id==='ve3').fixed,false);
+  const copy=await c.applyTemplate(preview.id,{create:true,values:{ve3:'轻舟'}});
+  assert.equal((await c.snapshot(copy.project)).deck.slides[0].elements[2].text,'轻舟');
+});
+
+test('split-character titles use distinct sample glyphs, stay editable as one phrase and retain the original deck',async t=>{
+  const {c,srv}=await fixture(t);
+  const p='split-heading';
+  await c.create(p,'试验');
+  const ops=[{op:'add_slide',slide_id:'one'}];
+  [214,366,767,932].forEach((x,i)=>ops.push({op:'add_element',slide_id:'one',element:{
+    id:'g'+i,type:'text',x,y:150,w:184,h:278,text:'绝密原文'[i],fontSize:221,align:'center',valign:'top',color:'000000'}}));
+  await c.apply(p,{actor:human,ops});
+  const base={project:p,revision:1,scope:'deck'};
+  const draft=await c.buildTemplate({...base,fitDisplay:true});
+  const {scene}=unpack(await c.downloadTemplate(draft.id));
+  assert.equal(scene.slides[0].elements.map(e=>e.text).join(''),'山河有韵');
+  assert.deepEqual(draft.inventory.fields[0].line,['ve1','ve2','ve3','ve4']);
+  assert.ok(scene.slides[0].elements.every(e=>e.fontSize<152));
+  const raw=await c.buildTemplate(base);
+  assert.equal(unpack(await c.downloadTemplate(raw.id)).scene.slides[0].elements[0].fontSize,221);
+  assert.equal(srv.store.get(p).deck.slides[0].elements.map(e=>e.text).join(''),'绝密原文');
+});
+
+test('long vector outlines are validated as geometry, without bypassing private text checks',async t=>{
+  const {c}=await fixture(t);
+  const id='vector-proof', path='M0 0 '+ 'C 1 2 3 4 5 6 '.repeat(4500)+'Z';
+  await c.create(id,'geometry');
+  await c.apply(id,{actor:human,ops:[{op:'add_slide',slide_id:'s'},{op:'add_element',slide_id:'s',
+    element:{id:'freeform',type:'shape',shape:'custom',path,x:0,y:0,w:100,h:100,fill:'123456'}}]});
+  const built=await c.buildTemplate({project:id,revision:1,scope:'deck'});
+  const data=unpack(await c.downloadTemplate(built.id));
+  assert.equal(data.scene.slides[0].elements[0].path,path);
+  for(const bad of ['M1 1 L2',path+' https://invalid.example','M 0 0 L 1 99999','M0 0 '+'L1 1 '.repeat(30001)]){
+    const q=structuredClone(data);q.scene.slides[0].elements[0].path=bad;q.preview.digest=digest(q.scene);
+    assert.throws(()=>unpack(pack(q)),/矢量轮廓/);
+  }
+  for(const privateText of ['test@example.org','api_key:do-not-upload','A'.repeat(48001)]){
+    const q=structuredClone(data);q.scene.slides[0].elements[0].text=privateText;q.preview.digest=digest(q.scene);
+    assert.throws(()=>unpack(pack(q)),/第 1 页 · 对象 1/);
+  }
+});
+
+test('an outline and foreground keep one sample and edit, adjacent styles regroup after replacement',async t=>{
+  const {c}=await fixture(t);
+  const id='outline-demo';
+  await c.create(id,'outline');
+  const label={x:120,y:80,w:480,h:60,fontSize:28,group:'pair',text:'这是一段私人的原始标题',type:'text',align:'center'};
+  const els=[{...label,id:'back',color:'FFFFFF'},{...label,id:'front',color:'AA0011',y:81},
+    {...label,id:'elsewhere',y:400,color:'AA0011'},
+    {type:'text',id:'rich',x:100,y:220,w:680,h:64,fontSize:20,color:'303030',
+      runs:[{text:'A'.repeat(48)},{text:'B',bold:true},{text:'C'.repeat(48)}]}];
+  await c.apply(id,{actor:human,ops:[{op:'add_slide',slide_id:'s'},...els.map(element=>({op:'add_element',slide_id:'s',element}))]});
+  const d=await c.buildTemplate({project:id,revision:1,scope:'deck',fields:{e4:{example:'例子'}}});
+  const [a,b,,rich]=unpack(await c.downloadTemplate(d.id)).scene.slides[0].elements;
+  assert.equal(a.text,b.text);assert.equal(rich.runs.length,1);
+  assert.equal(d.inventory.fields.length,3);
+  const used=await c.applyTemplate(d.id,{create:true,values:{ve1:'一起修改'}});
+  const [x,y,z]=(await c.snapshot(used.project)).deck.slides[0].elements;
+  assert.equal(x.text,'一起修改');assert.equal(y.text,x.text);assert.notEqual(z.text,x.text);assert.notEqual(x.color,y.color);
+});

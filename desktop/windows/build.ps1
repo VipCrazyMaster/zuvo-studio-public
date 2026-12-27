@@ -1,6 +1,8 @@
 # Build with tools kept outside the checkout (see desktop/windows/README.md).
-param([string]$OutputDir, [string]$ToolsDir, [switch]$StageOnly)
+param([string]$OutputDir, [string]$ToolsDir, [switch]$StageOnly, [switch]$HubPilot, [string]$HubOrigin)
+if($HubPilot -and !$StageOnly){throw "Pilot builds are portable only."}
 $ErrorActionPreference='Stop'
+if($HubOrigin -and (!$HubPilot -or $HubOrigin -cnotmatch '^https://[a-z0-9][a-z0-9.-]*[a-z0-9]$')){throw "HubOrigin requires -HubPilot and a lowercase HTTPS origin."}
 $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 if(!$ToolsDir){$ToolsDir=Join-Path (Split-Path $root -Parent) 'tools'}
 if(!$OutputDir){$OutputDir=Join-Path (Split-Path $root -Parent) 'release'}
@@ -73,6 +75,8 @@ if($StageOnly){
     Move-Item -LiteralPath (Join-Path $dest $name) -Destination $runtime
   }
   New-Item -ItemType File -Path "$runtime\portable.host" | Out-Null
+  if($HubPilot){New-Item -ItemType File -Path "$runtime\hub-pilot.host" | Out-Null}
+  if($HubOrigin){[IO.File]::WriteAllText("$runtime\hub-origin.txt",$HubOrigin,[Text.Encoding]::ASCII)}
   return
 }
 $entries=Get-ChildItem -LiteralPath $dest -Force -Recurse

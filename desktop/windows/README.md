@@ -22,7 +22,7 @@ After a standard PPTX save, the Studio checks the exported package and offers a 
 
 ## Chart compatibility
 
-Both the Windows and Lite packages include all 60 native chart templates. Use **Chart** in the editor toolbar to paste tabular data or import XLSX, CSV or TSV. When upgrading a portable copy, retain the original Workspace. Personal chart styles use browser storage scoped to the local origin. Changing the port or browser profile may change which styles appear. See the [Charts guide](../../README.md#charts-图表库) for data layout and PowerPoint export behavior.
+Both the Windows and Lite packages include all 60 native chart templates. Use **Chart** in the editor toolbar to paste tabular data or import XLSX, CSV or TSV. When upgrading a portable copy, retain the original Workspace. Personal chart styles use browser storage scoped to the local origin. Changing the port or browser profile may change which styles appear. See the [charts guide in Chinese](../../docs/guide.md#charts-图表库) for data layout and PowerPoint export behavior.
 
 ## Assistant connection
 

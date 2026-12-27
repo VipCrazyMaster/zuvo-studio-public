@@ -1,242 +1,156 @@
-# Zuvo Studio 1.3.3
+<p align="center">
+  <img src="docs/media/zuvo-studio.svg" width="84" height="84" alt="Zuvo Studio">
+</p>
 
-**和 AI 在同一份 PPT 上创作。** 给出主题，看 AI 在画布上逐页选图、排版、编排动画。想换一张图、改一行标题，可以直接动手，也可以框选后交给 AI。做完就能在 Studio 里放映，或导出 PPTX，到 PowerPoint 里接着改。
+<h1 align="center">Zuvo Studio</h1>
 
-[![播放《一句话，十页 PPT》，看 Zuvo Studio 如何从一句需求做出十页介绍 B 站的幻灯片](docs/media/zuvo-preview.webp)](https://zzyzuoyi-lab.github.io/zuvo-studio-public/)
+<p align="center">
+  <strong>和 AI 在同一份 PPT 上创作</strong><br>
+  开源 PPT 编辑器，支持逐页排版、框选改稿和交互放映。导出的 PPTX 可在 PowerPoint 中继续编辑。
+</p>
 
-**[▶ 观看《一句话，十页 PPT》](https://zzyzuoyi-lab.github.io/zuvo-studio-public/)** · 44 秒 · 1080p / 60 fps · 实机录屏，创作过程已加速　[下载 MP4](https://raw.githubusercontent.com/zzyzuoyi-lab/zuvo-studio-public/gh-pages/Zuvo-Studio-10-Slides.mp4) · [画面署名](THIRD_PARTY_NOTICES.md#demo-credits)
+<p align="center"><strong>简体中文</strong> &nbsp;|&nbsp; <a href="README.en.md">English</a></p>
 
-**1.3.3 公开版** · [MIT 开源](LICENSE) · Windows x64 桌面版 / Lite 浏览器版 · Zuvo Studio Skill 0.8.1
+<p align="center">
+  <a href="#下载与安装">下载</a> ·
+  <a href="#快速上手">快速上手</a> ·
+  <a href="#核心功能">核心功能</a> ·
+  <a href="#作品预览">作品预览</a> ·
+  <a href="#接入-ai">接入 AI</a> ·
+  <a href="#放映与导出">放映与导出</a> ·
+  <a href="#开发与集成">开发与集成</a> ·
+  <a href="#许可与反馈">许可</a>
+</p>
 
-[下载 1.3.3](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/tag/v1.3.3) · [启动和升级](#windows-客户端) · [原生图表](#charts-图表库) · [源码运行](#运行源码) · [MCP 接入](#mcp-接入) · [测试](#测试)
+<p align="center">
+  <a href="https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/latest"><img src="https://img.shields.io/github/v/release/zzyzuoyi-lab/zuvo-studio-public?label=release&amp;color=7357cf" alt="最新版本"></a>
+  <a href="#下载与安装"><img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-2673c7" alt="Windows 10 / 11 x64"></a>
+  <a href="#下载与安装"><img src="https://img.shields.io/badge/Lite-Node.js%2020%2B-35866b" alt="Lite · Node.js 20+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4963a7" alt="MIT"></a>
+  <a href="https://github.com/zzyzuoyi-lab/zuvo-studio-public/stargazers"><img src="https://img.shields.io/github/stars/zzyzuoyi-lab/zuvo-studio-public?style=flat&amp;color=b46b18" alt="GitHub 星标"></a>
+  <a href="https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases"><img src="https://img.shields.io/github/downloads/zzyzuoyi-lab/zuvo-studio-public/total?label=downloads&amp;color=137d84" alt="发布文件下载量"></a>
+</p>
 
-## 1.3.3 国赛路演与画布撤销
+<p align="center">
+  <a href="https://zzyzuoyi-lab.github.io/zuvo-studio-public/"><img src="docs/media/zuvo-preview.webp" width="100%" alt="播放《一句话，十页 PPT》，看 Zuvo Studio 如何制作一份介绍 B 站的演示文稿"></a>
+</p>
 
-- 打开「设计库 → 风格方向 → 国赛路演」，从封面、工单、设备拆解和经营测算四个示例中选一页插入。也可以只为当前文稿启用国赛制作，保留已选字体、配色和动画。
-- 从逐项撤销或恢复列表中选中记录，画布会跳到受影响的页面并框出对象。确认前可检查多个对象或切换页面。「最近删除」增加了需要再次确认的彻底删除。
-- DeepSeek 入口使用 Harness 桌面账号，单独的 API Key 入口仍可用。国赛任务可按需查阅已公开的视觉参考。导出前可检查表格溢出和整页渲染。
+<p align="center">
+  <a href="https://zzyzuoyi-lab.github.io/zuvo-studio-public/"><strong>▶ 一句话，十页 PPT</strong></a> · 44 秒 · 1080p60 · 实机录屏，创作过程已加速<br>
+  <a href="https://raw.githubusercontent.com/zzyzuoyi-lab/zuvo-studio-public/gh-pages/Zuvo-Studio-10-Slides.mp4">下载视频</a> · <a href="THIRD_PARTY_NOTICES.md#demo-credits">画面署名</a>
+</p>
 
-[查看 1.3.3 发布说明](docs/releases/v1.3.3.md)
+## 下载与安装
 
-## 1.3.2 竞赛路演制作指引
+第一次在 Windows 上使用，推荐 **[下载安装版](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.3/Zuvo-Studio-1.3.3-Setup-x64.exe)**。想把项目和软件放在同一个文件夹，选便携版。习惯在浏览器里编辑，选 Lite 版。
 
-- 连接 Agent 制作竞赛稿时，先明确评委要核查的问题，再将实物、案例、对照和数据放到对应的说明旁边。
-- 工程、农业、文化、社会服务和数字产品各有证据组织建议。按项目重新选择标题、配色和动画，保留用户指定的风格。
-- 可以先用 SVG 试排复杂画面，再重建可编辑对象，导出后核对字体、图表、边界和视觉重点。
+| [v1.3.3](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/tag/v1.3.3) | 运行环境 | 如何启动 |
+| --- | --- | --- |
+| [Windows 安装版 · EXE](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.3/Zuvo-Studio-1.3.3-Setup-x64.exe) | Windows 10 / 11 x64，内置 Node.js | 安装后从开始菜单打开 Zuvo Studio |
+| [Windows 便携版 · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.3/Zuvo-Studio-1.3.3-Windows-x64.zip) | 同安装版，工作区随目录保存 | 完整解压，双击 `Start Zuvo Studio.cmd` |
+| [Lite 浏览器版 · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.3/Zuvo-Studio-1.3.3-Lite.zip) | Node.js 20+ 和现代浏览器 | 完整解压，在 Windows 上双击 `Start Zuvo.cmd` |
 
-[查看 1.3.2 发布说明](docs/releases/v1.3.2.md)
+桌面版需要 .NET Framework 4.8 和 WebView2。Windows 程序尚未签名，请用 [SHA256SUMS.txt](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.3/SHA256SUMS.txt) 核对下载文件。升级前请退出 Studio，备份 `Workspace`，再按[迁移说明](desktop/windows/README.md#upgrade-checks)操作。
 
-## 1.3.1 新功能
+[全部版本与更新记录](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases) · [从源码启动](#开发与集成)
 
-- 打开设计库的「新作试映」预览新增的 16 项动画技法和两组更新的导航案例。静态技法也能预览分层动画，插入时可选静态或动画版。
-- 在项目菜单按文稿标题切换或改名。误删文稿时，打开「最近删除」即可还原。
-- 常规 PPTX 导出后自动检查对象、图表数据和动画时序。也可在导出菜单点「PPT 质量审查」。Windows 上安装了桌面版 PowerPoint 时，还能逐页比较导出效果和 Studio 画布。
-- Agent 新稿按内容选用动画，尊重指定的静态或动画要求。连续展示同一内容的多个状态计作一个内容页，实际幻灯片张数另计。
+## 快速上手
 
-[查看 1.3.1 发布说明](docs/releases/v1.3.1.md)
+1. **打开一份文稿。** 新建项目，或导入已有的 PPTX。导入会创建独立项目。顶栏的「中文 / EN」可以切换界面语言。
+2. **做好第一页。** 在「设计库 → 静态技法」里插入一张示例页，双击改标题，换上自己的图片。这一步无需连接模型。
+3. **试一次局部改稿。** [连接 AI](#接入-ai) 后，框选标题和图片，把修改要求发到右侧。可以边看边补充要求，在「历史」里逐项撤销。
+4. **检查成品。** 按 `F5` 放映，按 `Esc` 回到画布。在「导出」里做 PPT 质量审查，再把 PPTX 交给同事继续编辑。
 
-## 静态技法
+例如，选中一张图表后可以这样改稿。
 
-在画布上方打开 **设计库 → 静态技法**。Windows 安装版、便携版和 Lite 版均内置完整案例和配图。
+> 把这张图改成横向条形图，给长标签留出空间。突出订单量最高的市场，保留原来的数据、单位、顺序和入场动画。
 
-- **组合技法**有 81 个图文案例。按图文、陈列、流程、数据、关系、取景与题字或竞赛编排筛选，点开后查看组件如何对齐、叠放和连接。可以插入整组，也可以新建示例页。
-- **独立组件**有 76 项。可单独选用渐隐箭头、发光标题牌、错角文件、证书墙、分区地图等。试换配色后插入，文字、形状和照片仍可编辑。整次插入支持一步撤销。
-- **逐页索引**收录 121 份样本的 2,274 页匿名版式记录。每份稿件有一条观察，可跳到相近案例。草图只展示空间关系，复杂图形和整图页面会简化。
-- **Agent 新稿检查**要求至少一页同时保留两种不同的可见内置组件。可以自由搭配，也可以用内置组合。只写组名、重复同类或删除后都不能通过。主图与动画沿用各自的核验规则。普通手动编辑不受这项检查限制。
+## 核心功能
 
-案例中的数值用于演示。立体饼图在插入前按输入值重算，插入后是矢量图形。需要双击编辑数据时，请使用下方的原生图表库。
+| 在同一份文稿里 | 可以做什么 |
+| --- | --- |
+| **与 AI 协作** | 从主题、附件或现有页面开始，实时查看选图和排版。选中一个对象或一组对象，指定要改的范围。 |
+| **精修画布** | 直接修改文字、形状、表格和图片。锁定已定稿的元素，查看某一步影响了哪些对象，再决定是否撤销。 |
+| **复用设计** | 设计库内置 81 组版式和 76 个独立组件。可以插入整页，也可以只取一组图文。[设计社区](docs/design-hub/README.md)支持把自己的文稿做成可替换内容的模板。 |
+| **编排动画** | 从 57 项动画技法、60 个示例作品中找灵感。在时间线上调整顺序、延迟和触发对象，预览页面转场与点击导航。 |
+| **制作图表** | 粘贴 Excel 数据或导入 XLSX、CSV、TSV。12 种图表搭配 5 套主题，双击即可修改数据，全稿可统一换主题。 |
 
-## 原生二维图表
+### 同一组数据，两种讲法
 
-在画布上方点 **图表**，从 12 种图表和 5 套主题中选择一种组合。粘贴 Excel 数据即可预览，双击图表可继续改数值。桌面版和 Lite 版均包含全部 60 款模板。
+![六个市场的订单量。左图比较各市场与平均值的距离，右图突出前两名的差距。](docs/charts/market-orders.svg)
 
-![同一组市场订单示例数据在商业咨询与现代编辑主题下的渲染](docs/charts/market-orders.svg)
+左图用均值线回答「哪些市场高于平均水平」，右图标出「第一名领先多少」。修改示例数据后，标注会随之重算。导出 PPTX 后，可在 PowerPoint 的「图表设计 → 编辑数据」里打开内嵌工作簿。[图表操作与兼容说明](docs/guide.md#charts-图表库)
 
-左图用虚线标出六个市场的平均订单量，右图用括号标出前两名的差值。两个结果都随数据重算。图中为演示数据，样图来自 Studio 的原生渲染器。
+## 作品预览
 
-## 快速使用
+这些页面来自随软件安装的设计库。搜索作品名即可预览动画，在「用我的内容编排」中换上自己的主题和素材。
 
-- Windows 便携版双击根目录的 `Start Zuvo Studio.cmd`，安装版使用开始菜单或安装目录的快捷方式。入口会先启动 Node 工作区服务，再打开桌面窗口。`runtime` 中的 EXE 是窗口组件。Codex 连接优先复用本机 CLI 已登录的账号。
-- Lite 版需要 Node.js 20 或更高版本。双击 `Start Zuvo.cmd` 打开浏览器。手动启动无界面服务后，可用 `Stop Zuvo.cmd` 停止服务。Lite 版包含 18 款字体，桌面版包含 24 款。文稿位于各自的 `Workspace/projects`。
-- 跨目录升级请按 [Windows 发版与迁移说明](desktop/windows/README.md#upgrade-checks) 保留本机动画作品。个人演示和账号文件均不进入分发包。
-- 重复启动会切回已打开的工作区。切换安装目录前请先退出当前窗口。按 F5 原窗放映，按 Esc 返回编辑。退出桌面窗口后释放本地端口。Lite 正常启动后关闭最后一个编辑标签页，稍等约两秒自动停止。
-- 在「历史」里展开含多项修改的步骤，点「逐项撤销 / 恢复」并选择一项。Studio 的 Ctrl+Z 从最近一项开始，Ctrl+Shift+Z 重做。手动多选后的拖动、微调、删除以及全稿图表换主题，均可一次撤销。要单独还原某个对象，可在历史中选择。
-- 分发版的 57 项技法和 60 个设计作品均随包安装。资源选择、浏览和预览在本机运行，离线时无需配置域名或远程服务。模型推理和联网找图仍依赖相应服务。
-- 在「动画编排」里填主题、逐行文案和补充要求，选择素材来源。输入主题可查看自动匹配的标题、正文字体和动画。可让 Agent 自选，也可在「设计库」收藏、预览作品，再点「用我的内容编排」。选择只对这次任务生效。Codex 和 DeepSeek 读取编排参考，使用当前项目的文字和主图。API Key 模式使用明确附加的图片，需确认提案。联网检索取决于服务可用性，生图取决于所连接 Agent 的能力。
-- 编辑器顶部的「字体库」可换选中文字的字体，未选对象时可设全稿字体。封面字效和字体可分别选择，支持按名称搜索本机已导入的字体。
-- 在画布上方点「题字」，输入 2 至 12 个汉字，选择榜书、白墨、行草、浓墨、银锋或科技样式。双击题字可改字并保留动画。「保留标题字形」会把支持的字形和金属渐变写入矢量形状，PPSX 放映会自动保留支持的内置短标题与封面题字轮廓。普通 PPTX 可直接改字，字距与字形可能因本机字体变化。
-- 导出菜单的 PDF 使用本机 Chrome 或 Edge，按编辑画面导出 16∶9 静态页面，视频取封面或首帧。命令行可用 `zppt pdf <project> --out slides.pdf`。桌面版在前台显示保存窗口。取消、按 Esc 或关闭保存窗口后可立即再次导出。普通 PPTX 写入后台执行，未改动的文稿会复用当前工作区已生成的文件。文稿、图片、字体或磁盘副本变化后会重新生成。
-- 打开已有 PPTX 可创建独立项目。按 `Ctrl+K` 搜索页码、标题和常用操作。输入“删除第二页”会先展示目标页缩略图，确认后可按 `Ctrl+Z` 撤销。
-- 在“动画”面板拖动时间线，点选条目修改参数。原生动画库按类别和名称检索，可选择单击触发对象和目标段落。整组动画使用同一时间线，拖动色条可修改延迟。页面切换位于“设计”面板。复杂效果在浏览器中有简化，3D 模型显示静态封面，请以 PowerPoint 放映为准。
-- 给 Agent 一组与主题相符的图片，说明受众、本页要点和主角。Codex 和 DeepSeek 可通过 `zppt_compose_visual` 取用本项目的 1–8 个候选主图，按实际画幅选择文字落点，并将构图、字形和动效分步写回。支持封面、图文、数字、部件引线、连续抽拉导航、三节点时间轴和结尾。可明确指定风格或保留既有主题。图片内容、部件坐标与数字依据仍须核对。
-- API Key 模式的 `compose_visual` 提案支持单页封面、图文、数据和收尾。只接受用户明确附加的图片，画面在本机分析，确认预览后才应用。兼容模型也可直接返回普通编辑操作。
-- 在「检查结果」中点「审阅当前画面」。本机 Chrome 或 Edge 会检查图片的实际裁切、纹理、适合排字的区域、局部对比度、字体边界与平滑切换配对。Agent 可用 `zppt_visual_review` 批量检查最多 8 项。对比度由缩小后的画面估算，视频和复杂特效请结合放映检查。
-- 「工业发布」用得意黑排短标题，微软雅黑排正文，Bebas Neue 排数字。若放映电脑替换了中文字形，可从导出菜单选「保留标题字形」。支持的内置短标题将转换成 PowerPoint 矢量形状。长标题、混合格式与缺字均回退为文字。请保留 Studio 项目或普通 PPTX 以便改字。
-- 在画布下方打开「图片标注」，从照片或二维爆炸图的部件拖向留白，填写名称和说明。直线、定位点、文字可在 Studio 和 PowerPoint 中分别编辑。勾选多张独立图片可沿水平、竖直或斜向拉开并添加对位虚线。单张图不会自动拆件。
-- 在输入框上方点「关联素材目录」，粘贴本机文件夹绝对路径。新发给 Codex 和 DeepSeek 的任务可以按需读取其中的支持格式及子目录。只关联允许发给模型的内容。文件按只读方式索引，可搜索、附加、插入图片或设为背景。断开后停止新读取，已经导入的素材保留在项目内。
-- 默认每次最多 100 个附件，单个 128 MB，合计 512 MB。可在上传期间点击发送，遇到失败项可选择只发送已传入的文件。点击文档名检查文字。Windows 对无文字的 PDF 页尝试本地 OCR，每份最多 24 页，数字、单位和公式需复核。
-- Agent 新稿检查主图分辨率、可见占比、纯色直切面板和重复配图。主图可以采用曲线开窗，无须铺满整页。导出前会定位正文、图表和表格里的待核实提示和未填项。新稿、导入、放映和导出均不带讲者备注。分析披露、风险提示及免责声明会阻止交付，请移除依赖这些说明才成立的整条主张，缺失依据只在对话中确认。规则无法核实事实或判断图片的艺术质量。
-- “导出”右侧下拉菜单提供 PPTX 回读核对、PPSX 放映、PDF、TXT 正文和离线 HTML。核对表比较对象数和动画时序，不能判断视觉是否相同。HTML 使用现代浏览器，省略讲者备注、工作区字体和编辑历史。
-- API Key 模式先确认服务地址，再输入密钥。Studio 自动查询该服务的 `GET /models`，可从下拉列表选择，也可手填模型 ID。修改地址后需点击“刷新列表”。查询不发文稿，不调用推理。点击“测试并连接”才测试 Chat Completions 工具调用，可能计费。编辑请求附上选定范围的文本与对象属性，校验失败最多补发一次。手动附加文件时会另行确认接收方，发送文件名、最多 48,000 字的文档节选和媒体类型与尺寸。目录内其他文件和图片像素不会发给 API 服务。确认后才应用提案。密钥随当前页面会话保留，刷新、断开或切换项目后需重新输入。
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="previews/showcase/t041.jpg" width="100%" alt="双城舞台"><br>
+      <strong>双城舞台</strong><br>用平滑切换衔接日落与夜景
+    </td>
+    <td width="50%" align="center">
+      <img src="previews/showcase/t105.jpg" width="100%" alt="山水之间"><br>
+      <strong>山水之间</strong><br>把题字、仙鹤与山景分层排版
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="previews/showcase/t009-tide.jpg" width="100%" alt="潮汐观测站"><br>
+      <strong>潮汐观测站</strong><br>用刻度和读数展示潮位变化
+    </td>
+    <td width="50%" align="center">
+      <img src="previews/showcase/t116.jpg" width="100%" alt="循光入山"><br>
+      <strong>循光入山</strong><br>点击圆形缩略图切换三个场景
+    </td>
+  </tr>
+</table>
 
-## 核心能力
+## 接入 AI
 
-- **[Design Hub](docs/design-hub/README.md)** 支持从原生文稿和有效编辑步骤制作脱敏模板，不调用模型也能替换字段、预览并插入页面。按需选择已连接的 Agent 补充设计逻辑。社区服务独立运行，默认只保存本地草稿。
+手动编辑、浏览内置案例和放映都可以在本机完成。要让 AI 参与制作，在右侧输入框上方选择连接方式。
 
-- **实时协同创作：** Agent 与人共用同一份 Deck；按页面和创作阶段提交，Studio 接收真实事件并显示渲染检查点。创作中可以补充要求或安全取消。
-- **可控编辑与历史：** 文字、图片、形状和页面可在 Studio 直接编辑；支持框选、多选、锁定、撤销、恢复和阶段历史。
-- **PPTX 导入与导出：** 保留原生文字、图片、形状、表格等对象；支持页面转场和可映射的对象动画导入、编辑及导出。
-- **设计与动画知识库**包含 42 份教程、57 项可预览技法和 2 个基础配方。设计库提供 9 种风格的封面和内容页，可以直接插入文稿。
-- **字体与视觉材质：** 内置 24 款 OFL 字体、19 套字体角色搭配；支持渐变、描边、鎏金等文字效果，以及毛玻璃、圆角、飘带、浮雕和透视材质。
-- **图片与视频：** 支持本地图片、Openverse / Wikimedia Commons 授权图片搜索、来源记录、水印文字筛查和视频背景工作流。
-- **Agent 接入：** 提供 CLI、MCP 和 Skill；Windows 安装脚本可协助配置 Codex Skill 与 MCP。
+| 方式 | 准备工作 | 连接后 |
+| --- | --- | --- |
+| **Codex** | 安装并登录 Codex CLI | 点「连接 Codex」。连接测试会单独发出一次简短的模型请求，不附带文稿。 |
+| **DeepSeek Harness** | 登录本机 Harness 桌面账号 | 选择 DeepSeek Harness 并连接。账号不可用时会提示登录，不会自动切到密钥计费。 |
+| **API Key** | 提供兼容 Chat Completions 工具调用的服务地址、密钥和模型 | 先核对服务地址，再测试连接。查看模型给出的修改预览，确认后应用。 |
 
+**数据与费用。** Studio 服务默认只监听 `127.0.0.1`。文稿、素材和历史记录保存在本机。交给 AI 的任务会按需向所选服务发送内容，模型请求可能计费。请只关联允许模型读取的文件夹，提交问题时不要附上密钥、`.zppt` 或私人文稿。[连接与数据说明](docs/guide.md#模型与数据)
 
-## Windows 客户端
+## 放映与导出
 
-| 使用方式 | 启动入口 | 运行环境 |
-|---|---|---|
-| 安装版 | 双击 `Zuvo-Studio-1.3.3-Setup-x64.exe`，安装完成后从开始菜单或安装目录的快捷方式启动 | 自带 Node.js，需 .NET Framework 4.8 和 WebView2 |
-| Windows 便携版 | 完整解压 `Zuvo-Studio-1.3.3-Windows-x64.zip`，双击 `Start Zuvo Studio.cmd` | 与安装版相同，程序和工作区位于同一个根目录 |
-| Lite 版 | 完整解压 `Zuvo-Studio-1.3.3-Lite.zip`，双击 `Start Zuvo.cmd` | 需要 Node.js 20 或更高版本及现代浏览器 |
+| 交付目标 | 推荐格式 | 注意事项 |
+| --- | --- | --- |
+| 交给同事改稿 | **PPTX** | 保留可编辑的文字、形状、表格、原生图表和支持的动画。导出后可回读核对对象及动画时序。 |
+| 打开即放映 | **PPSX** | 在目标电脑上用 PowerPoint 复核字体、转场和触发顺序。 |
+| 分享静态页面 | **PDF** | 使用本机 Chrome 或 Edge 渲染，视频显示封面或首帧。 |
+| 在浏览器离线演示 | **HTML** | 用现代浏览器打开，包含放映所需内容，不含工作区字体和编辑历史。 |
+| 提取正文 | **TXT** | 只取文字，方便校对和再利用。 |
 
-**升级前先关闭 Studio，并备份原目录中的 `Workspace`。** 安装版可选择原安装目录。便携版请先解压到新目录，确认新版可以启动后，再沿用原来的 `Workspace`。不要把安装程序指向便携目录。切换版本前请退出已打开的窗口，否则再次启动会返回原工作区。[Windows 启动与迁移说明](desktop/windows/README.md#upgrade-checks)
+讲者备注不会随文稿导入或导出。不同播放环境可能改变字形、图表标注和复杂动画。Windows 上安装桌面版 PowerPoint 后，可在「PPT 质量审查」中对比实际渲染与 Studio 画布。
 
-在右侧输入框上方选择 **DeepSeek Harness** 或 **Codex**，点击连接。使用已安装的本地助手。内置 DeepSeek 连接只使用已登录的桌面账号，账号不可用时不会自动切换到密钥计费。设置只影响新任务。DSH 通过 ACP 管理独立任务会话。接入外部监听器仍可使用原来的 MCP 流程。
+## 开发与集成
 
-## Windows 源码版
-
-第一次使用：
-
-1. 确保安装 Windows 10/11、Node.js 20 或更新版本（建议 LTS）和 Codex。
-2. 双击 `Install-Zuoyi-PPT.bat`，按提示安装依赖、Skill 和 MCP 配置。
-3. 双击 `Start-Zuoyi-PPT.bat`，浏览器打开 Studio。
-4. 用已登录的 Codex CLI 时，在 Studio 侧栏点击「连接 Codex」。展开「跟随默认」可为本项目的新任务选择模型和推理强度。也可以展开连接选项，在已有桌面对话中发送连接指令。
-5. 使用 Studio 创建或打开项目，选中内容并把修改要求交给 Codex。
-6. 用完双击 `Stop-Zuoyi-PPT.bat`。
-
-完整图文步骤、数据目录和故障排查见 [Windows 快速开始](docs/windows/QUICK_START.md)。
-
-## 运行源码
-
-需要 Node.js 20+。
+使用 Node.js 20 或更高版本，从源码启动本地工作区。
 
 ```bash
-npm install --no-bin-links
+git clone https://github.com/zzyzuoyi-lab/zuvo-studio-public.git
+cd zuvo-studio-public
+npm ci --no-bin-links
 npm start
 ```
 
-打开 http://127.0.0.1:4317，然后让 Agent 加载 `skills/zuoyi-ppt/SKILL.md`。例如：
+打开 [本地编辑器](http://127.0.0.1:4317)。在仓库根目录另开终端运行 `npm test`。构建 Windows 客户端请参阅[打包说明](desktop/windows/README.md#rebuild)。
 
-```bash
-node bin/zppt.js new demo --title "我的汇报"
-node bin/zppt.js wait demo --forever
-```
+- [编辑器](studio/)与[本地服务](src/server.js)共用一份[文稿模型](src/runtime/deck.js)。手动编辑和 AI 操作都写入同一份历史。
+- 外部助手可以通过 [CLI](bin/zppt.js) 或 [MCP](src/mcp.js) 接入。仓库提供 [MCP 配置](.mcp.json)、[zuoyi-ppt Skill](skills/zuoyi-ppt/SKILL.md) 和 [Codex 配置示例](docs/guide.md#mcp-接入)。
+- 深入了解[使用指南](docs/guide.md)、[Windows 源码版快速开始](docs/windows/QUICK_START.md)、[动画技法索引](skills/zuoyi-ppt/references/tutorial-techniques/INDEX.md)和[图表设计](docs/charts/design.md)。
 
-`wait` 会等待 Studio 中的任务。Agent 需要保持相应会话处于等待状态；它不会唤醒一个已经退出或没有运行的会话。
+## 许可与反馈
 
-## MCP 接入
+原创源代码和随附软件文档采用 [MIT 许可证](LICENSE)。第三方组件、字体和图片保留各自的许可。宣传片、配乐与预览画面不在软件的 MIT 许可范围内。详见[第三方说明](THIRD_PARTY_NOTICES.md)。
 
-仓库提供 `.mcp.json`。Codex 可在 `~/.codex/config.toml` 中配置：
-
-```toml
-[mcp_servers.zuoyi-ppt]
-command = "node"
-args = ["<checkout>/src/mcp.js"]
-tool_timeout_sec = 120
-env = { ZPPT_AGENT_ID = "codex", ZPPT_AGENT_NAME = "Codex", ZPPT_CLIENT_KIND = "codex", ZPPT_AGENT_SKILLS = "zuoyi-ppt@0.8.1" }
-```
-
-修改配置后重启 Agent 客户端。其他支持 stdio MCP 的 Agent 可按其宿主的配置方式接入，并加载同一份 Skill。
-
-## Studio 基本操作
-
-- 在「设计」面板点「导入字体」添加 TTF 或 OTF 文件。单个文件最大 128 MB，每个工作区可保存 512 款、最多 4 GB。相同文件只收一次。同名版本可在「已导入」中按中文名、英文名或版本搜索，原有字体保留。带版本标记的副本仅供本机预览和 PDF 使用，PPTX 记录原字体名。选中文字后点击字体样张，可在大窗口试写并将预览字号调整到 32–160 px。试写不会改变文稿字号。允许可编辑嵌入的常规 TTF 在手动确认授权后才随 PPTX 导出。
-- 用开始菜单、桌面快捷方式或安装目录的 `Start Zuvo Studio.lnk` 启动。若直接运行 EXE 时无法复用已有 Codex 登录，先退出客户端，用该快捷方式重开。如果仍需单独登录，点「登录 Codex」并在官方浏览器页面完成登录。不要分享工作区的 `.zppt` 目录。
-
-- 在画布左上角打开「设计库」，悬停卡片可试看。卡片右上角标有作品数量时，点开即可切换同一技法的不同作品。搜索作品名后按回车可直接打开对应版本。
-- 自动播放时，单击画面或按空格暂停和继续。进度条上的分隔线表示换页，拖动可定位，播放速度可选 0.5× 至 2×。交互作品可以直接点画面中的选项。左右键依次切换作品，F 切换全屏，Esc 逐级返回详情、搜索结果和编辑器。
-- 设计库会合并数据目录和安装目录中的 `.zppt/showcase/` 作品包。更换安装目录时继续使用同一个 `ZPPT_HOME`，或将旧版的本机作品包复制到新数据目录的空白同名目录。重新打开设计库即可看到作品数。缺少素材的技法会显示基础演示。私有作品包仅在本机使用。
-
-- 单击选中；Shift/Ctrl 多选；空白处拖动框选。
-- 拖动移动；右下角手柄缩放；双击文字编辑（Ctrl+Enter 确认）。
-- 方向键微调（Shift ×10）；Delete 删除；Ctrl+Z 撤销。
-- 选中内容后，在右侧输入修改要求并发送给 Agent。
-- 通过“检查并导出 PPTX”生成可编辑演示文稿。
-
-## Charts 图表库
-
-1. 点击工具栏的 **图表**，或按 `Ctrl+K` 搜索“图表”。按类型、主题或名称筛选，点击缩略图进入编辑器。
-2. 编辑示例表格、从 Excel 粘贴，或导入 `.xlsx`、`.csv`、`.tsv`。第一行填写系列名，第一列填写类别。空值需要确认，填入数字 0 可明确表示零。
-3. 在预览旁设置单位、字体、配色、坐标范围、重点类别和入场动画。插入后双击图表继续编辑。选择 **设计 → 将此主题应用至全稿图表** 可以统一未锁定图表的样式，保留自选字体和原动画。
-4. **保存为个人模板** 只会保存样式，数据仍在文稿中。个人模板保存在当前浏览器来源的本地存储中，更换浏览器、端口或工作区后可能不可见。
-
-| 想说明的问题 | 可选类型 | 数据要求 |
-|---|---|---|
-| 各项占总体多少 | 饼图、环形图 | 一个非负系列，总和大于零。类别多时优先用横条 |
-| 各类别如何比较 | 纵向柱状图、横向条形图、分组柱状图、堆叠柱状图 | 长名称宜用横条。仅对口径一致、可相加的数据使用堆叠 |
-| 数量如何变化 | 折线图、面积图 | 按时间或原有顺序排列 |
-| 各项表现如何 | 雷达图 | 3 到 16 个同尺度、非负的指标 |
-| 变量之间有什么关系 | 散点图、气泡图 | 首列为数值 X。气泡图的每个 Y 列后跟一列正数面积 |
-| 期末值是怎样形成的 | 瀑布图 | 首项为期初，之后填带正负号的变动，末项合计自动计算 |
-
-默认的 **商业咨询** 使用轻量参考线和对齐的数值列。**现代编辑** 适合排名，**瑞士极简** 适合精简对比，**科技未来** 适合深色页面，**学术科研** 提供显式刻度和不同线型。
-
-### 让 Agent 修改已有图表
-
-选中图表后，可以直接提出这样的要求。
-
-> 把这张图改成适合长标签的横向排名，用商业咨询主题。保留原始顺序、数值、单位、位置和动画。
-
-支持 MCP 的 Agent 可以先调用 `zppt_chart_design`。传入 `preview: true` 和已核对的数据后，工具会用本机 Chrome 或 Edge 生成预览。只查询模板时不会修改文稿。确认后再用 `zppt_apply_ops` 更新选中的对象，用 `zppt_render_slide` 检查整页。命令行也可以在仓库根目录查询。
-
-```bash
-node bin/zppt.js chart-design --type bar --theme consulting
-```
-
-[数据与选图规则](skills/zuoyi-ppt/references/charts-tables.md) · [视觉规范和设计参考](docs/charts/design.md)
-
-### 在 PowerPoint 中继续编辑
-
-图表连同内嵌 Excel 工作簿一起导出。请在 PowerPoint 中选择图表，使用 **图表设计 → 编辑数据** 修改单元格，确认图形刷新后再保存。瀑布图用辅助堆叠柱表示，调整增减值时请在 Studio 重算。Office 会重新安排标签和图例，圆角、均值线、差值括号和环心文字等细节可能简化。要保留 Studio 的渲染效果，可使用离线 HTML 放映。
-
-## 安全与数据
-
-- 服务默认只监听 `127.0.0.1`，不对局域网或公网开放。
-- API 使用本机访问令牌，并校验 Host。
-- 每批编辑通过统一的 Deck Runtime 原子提交，记录 revision、事件和历史。
-- 文稿、附件、导出文件及运行状态保存在本机项目目录；这些运行数据不应提交到 Git。
-
-## 版本边界与已知限制
-
-Zuvo Studio 的原创源代码和随附软件文档采用 [MIT 许可证](LICENSE)。允许使用、修改、分发及商用，分发软件副本或其实质部分时请保留版权声明和许可文本。第三方组件、字体、照片和其他素材沿用各自的许可，详见[第三方说明](THIRD_PARTY_NOTICES.md)。宣传片、配乐和预览画面不在软件的 MIT 授权范围内。
-
-
-- 1.3.3 提供 Windows 客户端和浏览器入口。模板社区参考服务默认使用本机回环网络。
-- 完整验收以 Windows、Chromium 和桌面 PowerPoint 为主；macOS、WPS 及其他 Office 版本尚未完成同等级实机验收。
-- 未随稿使用的内置字体不会嵌入；外部字体仍依赖接收方设备。字体嵌入会增加 PPTX 体积。
-- 水印筛查采用元数据规则和 Windows OCR 辅助，可能漏检图形、低对比或细小水印，也可能误判画面中的合法文字；素材仍需人工核对来源、许可和内容。
-- 联网找图依赖网络及上游图库可用性。Agent 原生生图能力取决于所连接的 Agent，Zuvo Studio 不捆绑独立生图 API。
-- 点击「连接 Codex」后，Studio 在独立的临时会话发一次“你好”，收到有效回复后显示已连接。这会使用一次模型请求，不发送文稿，也不产生编辑任务。仅查询账号、读取模型目录和外部监听不会发问候。切换模型后，连接状态代表会话可用，具体模型以新任务的回执为准。重启 Studio 服务后需要重新连接。使用桌面端接单时请保持对应会话监听。
-
-## 测试
-
-在仓库根目录运行 `npm test`。图表相关测试及可重复生成的样本可单独运行，最后一条命令需要一个尚不存在的输出目录。
-
-```bash
-node --test tests/chart-library.test.js tests/skill-docs.test.js
-node scripts/build_chart_samples.mjs ../zuvo-chart-samples
-```
-
-样本包括 60 份独立 SVG、一份含每款参数的 `presets.json` 和一份 60 页的 `Charts.pptx`。在 Windows PowerPoint 16.0 中，60 页均识别为带嵌入工作簿的图表。另用 10 页统计数据核对导出值，并验证了修改工作簿、刷新、保存和重新导入。
-
-[设计库和模板](docs/design-hub/README.md) · [Windows 升级检查](desktop/windows/README.md#upgrade-checks)
-
-## 文档
-
-- [Windows 快速开始](docs/windows/QUICK_START.md)
-- [zuoyi-ppt Skill](skills/zuoyi-ppt/SKILL.md)
-- [动画技法索引](skills/zuoyi-ppt/references/tutorial-techniques/INDEX.md)
-- [第三方组件、字体及素材说明](THIRD_PARTY_NOTICES.md)
-
-> 1.3.3 的 Windows 安装程序和便携客户端尚未签名。请从可信渠道获取文件，使用随包提供的 `SHA256SUMS.txt` 核对文件完整性。
+欢迎在 [GitHub Issues](https://github.com/zzyzuoyi-lab/zuvo-studio-public/issues) 反馈问题或建议。报告问题时，请附上版本、运行环境、复现步骤和脱敏后的截图。

@@ -4,6 +4,7 @@ import {bundledFaces} from '../../studio/typefaces/catalog.js';
 import {displayWidth} from '../export/display-type.js';
 import {briefFor, requestsStatic, noPictures, competitionFocus} from './creative.js';
 import {requestedPalette} from './delivery.js';
+import {sceneBrief} from '../../studio/scene-sources.js';
 
 const stock=new Map(bundledFaces.map(f=>[f.face,f]));
 const pan='motion.cutout-window-pan', glass='motion.parallax-glass-split';
@@ -120,7 +121,12 @@ export function resourceChoice(deck,{theme='',copy='',instruction='',title='',pu
     (selected===tabs?'t013':selected===expand?'t008':selected===recipe?example:null);
   const bodySample=copy.slice(0,150);
   const focus = competitionFocus(instruction, subject, deck.theme?.competition === true);
+  const footage=!silent&&!purpose&&!noPictures(instruction)&&media!=='local'&&
+    !/(?:不要|禁用|不用|禁止|不使用|不允许|不可|不)\s*(?:视频|联网|网络|上网)|(?:仅|只)(?:限|使用|用)?(?:本地|附件|已有|上传)|local.only|no (?:video|web|internet)|offline only|only (?:local|attached|uploaded)/i.test(instruction)&&
+    /视频|实拍|航拍|镜头|风景|文旅|古镇|西湖|滑雪|航天|装配|footage|cinematic|video|timelapse|landscape|drone/i.test(source);
   return {category,style:style||look,
+    ...(footage ? {footage:sceneBrief('sources')} : {}),
+    ...(!silent && /交互|导航|拖动|试算|interactive|slider|simulator/i.test(source) ? {interaction:sceneBrief('interactive')} : {}),
     ...(focus ? {competition:noPictures(instruction) ? '按纯文字或无图约束，用字阶与对齐呈现依据。' : focus} : {}),
     palette:requestedPalette(instruction) || (deck.slides?.length?'preserve':'light'),
     heading,body:roles.body?.face||faceFor(bodySample,[body,standard,book].filter(face=>face!==heading))||'Microsoft YaHei',
@@ -133,7 +139,7 @@ export function resourceChoice(deck,{theme='',copy='',instruction='',title='',pu
 export function resourcesForJob(deck,job){
   const ref=job.animation_brief;
   const design=!!ref||job.first_draft||deck.theme?.competition === true ||
-    /设计|排版|美化|动画|动效|版式|封面|视觉|配色|配图|风格|redesign|layout|animation|cover/i.test(job.instruction);
+    /视频|实拍|航拍|交互|试算|footage|interactive|video|设计|排版|美化|动画|动效|版式|封面|视觉|配色|配图|风格|redesign|layout|animation|cover/i.test(job.instruction);
   if(!design)return;
   const choice=resourceChoice(deck,{...ref,instruction:briefFor(job),single:['slide','selection'].includes(job.scope?.kind)});
   return {...choice, study_id:ref?.study_id||choice.study_id,

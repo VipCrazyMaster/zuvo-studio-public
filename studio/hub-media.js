@@ -1,6 +1,6 @@
 // Scale only approved assets, in the browser. Keep transparent artwork as PNG.
 // The source project and the server's bounded .ztemplate validation stay intact.
-const MiB=1024*1024;
+import {MIB as MiB, TEMPLATE_BYTES, IMAGE_BYTES} from './template-limits.js';
 const nextFrame=()=>new Promise(resolve=>setTimeout(resolve,0));
 async function scaleBitmap(blob,edge,quality){
   const bitmap=await createImageBitmap(blob);
@@ -46,10 +46,11 @@ export async function fitMedia(images,licenses,sourceFor,progress){
     pixels+=width*height;
     queue.push({key:im.key,blob,size:blob.size,pixels:width*height,edge:Math.max(width,height)});
   }
-  // Base64, metadata and the scene also count toward the 24 MiB package limit.
-  const target=(selected.some(x=>x.video)?8:15)*MiB;
+  // Leave room for the scene and Base64 overhead. The final packer checks exact bytes.
+  const videos=selected.reduce((n,x)=>n+(x.video?x.mediaBytes||0:0),0);
+  const target=Math.max(0,(TEMPLATE_BYTES-2*MiB)*.75-videos);
   const pixelBudget=selected.some(x=>x.video)?76000000:94000000;
-  const oversize=v=>v.size>8*MiB||v.pixels>24000000||v.edge>8192;
+  const oversize=v=>v.size>IMAGE_BYTES||v.pixels>24000000||v.edge>8192;
   const within=()=>total<=target&&pixels<=pixelBudget&&queue.every(v=>!oversize(v));
   if(within())return {licenses:result,changed:0};
   const changed=new Set();

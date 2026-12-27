@@ -7,7 +7,9 @@ import { imageSize } from '../export/effects.js';
 import { encodePng } from '../components/png.js';
 import { parsePath } from '../../studio/path.js';
 
-export const MAX_BYTES = 24 * 1024 * 1024;
+import {TEMPLATE_BYTES, MOVIE_BYTES, IMAGE_BYTES, TEMPLATE_TOO_LARGE} from '../../studio/template-limits.js';
+
+export const MAX_BYTES = TEMPLATE_BYTES;
 export const MAX_OPS = 4000;
 const MAX_ASSETS = 160;
 export const hash = data => crypto.createHash('sha256').update(data).digest('hex');
@@ -62,7 +64,7 @@ function bounded(value, depth=0, count={n:0}, where='模板', branch='root') {
 // Strip EXIF, IPTC, text chunks and bytes beyond the coded image. Accept only
 // raster formats that the web renderer and PowerPoint can both display.
 export function raster(input) {
-  check(Buffer.isBuffer(input)&&input.length>=32&&input.length<=8*1024*1024,'图片必须小于 8 MiB');
+  check(Buffer.isBuffer(input)&&input.length>=32&&input.length<=IMAGE_BYTES,'图片必须小于 8 MiB');
   let type, bytes;
   const pieces=[];
   if(input.subarray(0,8).toString('hex')==='89504e470d0a1a0a'){
@@ -108,7 +110,7 @@ export function raster(input) {
 // A narrow, offline-friendly profile: local, self-contained AVC, one silent
 // track. Metadata is replaced by same-sized free boxes to keep offsets valid.
 export function silentMovie(input){
-  check(Buffer.isBuffer(input)&&input.length>64&&input.length<=8*1024*1024,'视频大小上限 8 MiB');
+  check(Buffer.isBuffer(input)&&input.length>64&&input.length<=MOVIE_BYTES,'视频编码后超出 100 MiB 模板上限');
   const bytes=Buffer.from(input);
   const allowed=new Set(['ftyp','mdat','free','moov','mvhd','trak','tkhd','edts','elst','mdia','mdhd','hdlr','minf','vmhd','dinf','dref','stbl','stsd','stts','stss','ctts','stsc','stsz','stco','co64','sgpd','sbgp','sdtp','udta','meta','uuid','skip','avcC','btrt','pasp','colr','clap','fiel','gama']);
   let w,h,mdat=0,tracks=0,n=0,codec=0,refs=0;
@@ -151,6 +153,7 @@ export function addImage(assets,buffer,rights,video=false) {
   const {bytes,type,w,h}=video?silentMovie(buffer):raster(buffer);
   const sha=hash(bytes), src='assets/'+sha+'.'+type;
   if(!assets.some(a=>a.src===src)){
+    check(assets.reduce((n,a)=>n+a.data.length,0)+4*Math.ceil(bytes.length/3)<=MAX_BYTES,TEMPLATE_TOO_LARGE);
     check(assets.length<MAX_ASSETS,'媒体数量超过 '+MAX_ASSETS+' 份，请分批选择。');
     assets.push({src,sha,w,h,license:clean(rights.license,90),credit:clean(rights.credit,160),data:bytes.toString('base64')});
   }
@@ -297,7 +300,8 @@ export function validateTemplate(t){
   let pixels=0;
   for(const a of t.assets){
     keys(a,['src','sha','license','credit','data','w','h']);
-    check(typeof a.data==='string'&&a.data.length<=12*1024*1024);
+    const maxRaw=typeof a.src==='string' && a.src.endsWith('.mp4') ? MOVIE_BYTES : IMAGE_BYTES;
+    check(typeof a.data==='string' && a.data.length<=4*Math.ceil(maxRaw/3),TEMPLATE_TOO_LARGE);
     const bytes=Buffer.from(a.data,'base64');
     const pic=a.src.endsWith('.mp4')?silentMovie(bytes):raster(bytes);
     check(bytes.toString('base64')===a.data&&pic.bytes.equals(bytes)&&hash(bytes)===a.sha&&a.src==='assets/'+a.sha+'.'+pic.type&&refs.delete(a.src)
@@ -338,11 +342,12 @@ export function validateTemplate(t){
 }
 export function pack(t){
   const bytes=Buffer.from(json({sha256:digest(t),template:t}));
-  check(bytes.length<=MAX_BYTES,'模板超过 24 MiB 上限');
+  check(bytes.length<=MAX_BYTES,TEMPLATE_TOO_LARGE);
   return bytes;
 }
 export function unpack(bytes){
-  check(Buffer.isBuffer(bytes)&&bytes.length<=MAX_BYTES&&bytes[0]===123,'请选择有效的 .ztemplate 文件');
+  check(!Buffer.isBuffer(bytes)||bytes.length<=MAX_BYTES,TEMPLATE_TOO_LARGE);
+  check(Buffer.isBuffer(bytes)&&bytes[0]===123,'请选择有效的 .ztemplate 文件');
   try{
     const obj=JSON.parse(bytes.toString('utf8'));
     keys(obj,['template','sha256']);

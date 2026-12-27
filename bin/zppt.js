@@ -71,7 +71,7 @@ const HELP = `zppt <command> [args]
   pdf <project> [--out FILE]               print a static PDF using local Chrome or Edge
   export <project> [--out FILE] [--force]  export native, editable .pptx
   render <project> <slide> [--out FILE]    PNG of a slide as rendered in Studio
-  asset <project> <image-file>             upload an image, prints {src}
+  asset <project> <media-file>             upload a local image or video, prints {src}
   components                               list page components and art directions
   agents                                   list registered agents (declared / observed / verified)
   register [--caps a,b] [--skills n@v,…] [--session S] [--name N] [--max N]
@@ -249,7 +249,8 @@ async function main() {
     case 'visual-styles': {
       const {FAMILIES,TYPE_PRESETS} = await import('../studio/fonts.js');
       const {lettering,surfaces} = await import('../studio/materials.js');
-      return out({fonts:FAMILIES.filter(f=>f.bundled),pairings:TYPE_PRESETS,lettering,surfaces});
+      const {sceneBrief} = await import('../studio/scene-sources.js');
+      return out({fonts:FAMILIES.filter(f=>f.bundled),pairings:TYPE_PRESETS,lettering,surfaces,footage:sceneBrief('sources'),interaction:sceneBrief('interactive')});
     }
     case 'image-pick': {
       if (!pos[1]) throw new Error('image-pick requires a query');

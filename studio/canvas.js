@@ -515,13 +515,13 @@ overlay.addEventListener('dblclick', (ev) => {
   const el = hit ? slide.elements.find((e) => e.id === hit.dataset.id)
     : [...slide.elements].reverse().find((e) => p.x >= e.x && p.x <= e.x + e.w && p.y >= e.y && p.y <= e.y + e.h);
   if(el?.type==='chart'&&!el.locked)return openCharts(el);
-  if (!el || !(el.type === 'text' || el.type === 'shape') || el.locked) return;
+  if (!el || el.scenario || !(el.type === 'text' || el.type === 'shape') || el.locked) return;
   openRichEditor(el);
 });
 
 export function editSelectedText() {
   const el = curSlide()?.elements.find((e) => e.id === S.selection[0]);
-  if (el && (el.type === 'text' || el.type === 'shape') && !el.locked) { openRichEditor(el); return true; }
+  if (el && !el.scenario && (el.type === 'text' || el.type === 'shape') && !el.locked) { openRichEditor(el); return true; }
   return false;
 }
 

@@ -8,6 +8,8 @@ import {storyEditor,briefChip,briefLabel,instructionFor} from './story.js';
 import {openFonts} from './font-browser.js';
 import {openOfficeLibrary} from './office-library.js';
 import { openHub } from './hub.js';
+import { openSceneGuide } from './scene-guide.js';
+import { scenarioEditor, navigationEditor } from './live-insert.js';
 import { S, $, $$, api, esc, TOKEN, MOD, DeckStore, view, curSlide, slideIndex, invalidate, onRender, toast, openMenu, openSheet, relTime, agentName, labelOf, closeMenu } from './core.js';
 import { I } from './icons.js';
 import * as A from './actions.js';
@@ -1014,6 +1016,7 @@ function openCommands() {
   if (!S.store) return newProjectSheet();
   const commands = [
     ['图表',()=>openCharts(),'Charts 数据 Excel CSV 柱状图 饼图 折线图'],
+    ['实拍片源与选片指引…',()=>openSceneGuide(),'视频 航拍 交互设计 指引'],
     ['动画编排',()=>editStory(),'主题 文案 主图 配图 Agent'],['设计库',()=>openLibrary(),'参考 作品 转场 交互 设计 模板'],
     ['字体库',()=>openFonts(),'已导入 字体 试写'],['封面题字',()=>openCoverEditor(),'书法 字效 标题'],
     ['导入字体',()=>openFonts({pick:true})],['原生动画',()=>openOfficeLibrary(),'进入 强调 退出 路径 PowerPoint'],
@@ -1056,17 +1059,25 @@ boot().catch((e) => toast(`打不开：${e.message}`, { kind: 'err', ms: 8000 })
 {
   const bar = $('#insertBar');
   const ic = { chart:I.type.chart, font:'<span class="type-icon" aria-hidden="true">Aa</span>',cover:'<span class="ct-glyph" aria-hidden="true">书</span>',video: I.play, text: I.type.text, image: I.type.image, library: I.book, bg: I.type.slide };
+  ic.interactive=I.spark;
   for (const b of $$('[data-ins]', bar)) b.insertAdjacentHTML('afterbegin',ic[b.dataset.ins]);
   bar.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-ins]'); if (!b) return;
     const k = b.dataset.ins;
     if (k === 'text') A.insertElement('text');
     else if (k === 'video') openMenu([
+      { label: '全屏视频场景…', icon: I.play, fn: () => A.insertVideo({ scene:true }) },
       { label: '插入视频…', icon: I.play, fn: () => A.insertVideo() },
       { label: '导入背景视频…', icon: I.play, fn: () => A.insertVideo({ background: true }) },
+      { label: '实拍片源与选片指引…', icon:I.book, fn:()=>openSceneGuide() },
     ], b);
     else if (k === 'image') openMenu([{ label: '本地图片…', icon: I.upload, fn: () => A.insertImage() }, { label: '找图（开放许可图库）…', icon: I.type.image, fn: () => A.findImage() }], b);
     else if (k === 'chart') openCharts();
+    else if (k === 'interactive') openMenu([
+      {label:'利润试算…',icon:I.type.chart,fn:()=>scenarioEditor()},
+      {label:'页内导航…',icon:I.chevron,fn:navigationEditor},
+      {label:'交互设计指引…',icon:I.book,fn:()=>openSceneGuide('interactive')}
+    ],b);
     else if (k === 'font') openFonts();
     else if (k === 'cover') openCoverEditor();
     else if (k === 'library') openLibrary();

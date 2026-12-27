@@ -1,4 +1,5 @@
 import { $, $$, esc, assetUrl, slideIndex, view } from './core.js';
+import {TEMPLATE_BYTES, TEMPLATE_TOO_LARGE} from './template-limits.js';
 import {icon} from './hub-gallery.js';
 
 const origins={local:'自己制作',reviewed:'自己制作',community:'社区下载',file:'文件导入'};
@@ -80,7 +81,7 @@ export function libraryView({body,templates,selecting,button,act,render,run,draw
   const importOne=async files=>{
     if(!files?.length)return;
     if(files.length!==1||!files[0].name.toLowerCase().endsWith('.ztemplate'))throw Error('请每次选择一份 .ztemplate 文件。');
-    if(files[0].size>24*1024*1024)throw Error('模板超过 24 MiB');
+    if(files[0].size>TEMPLATE_BYTES)throw Error(TEMPLATE_TOO_LARGE);
     await onImport(files[0]);
   };
   file.onchange=()=>{const files=[...file.files];file.value='';run(()=>importOne(files));};

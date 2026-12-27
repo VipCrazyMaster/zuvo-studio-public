@@ -1,6 +1,7 @@
 // Every user-level command lives here so the canvas, menus, inspector and
 // keyboard all do exactly the same thing.
 import { pageCommand } from './page-command.js';
+import { filmOps, filmSetup } from './film.js';
 import { confirmPage, propose } from './review.js';
 import { taskImages } from './image-generation.js';
 import { S, esc, openSheet, TOKEN, api, view, curSlide, slideIndex, invalidate, toast, uid, clamp } from './core.js';
@@ -405,7 +406,7 @@ export function videoToBack(id) {
   store().commit([{ op: 'update_element', element_id: id, props: backgroundBox, z: 0 }], '视频铺满并置底');
 }
 
-export async function insertVideo({ background = false, replace = null, poster = false } = {}) {
+export async function insertVideo({ background = false, replace = null, poster = false, scene=false } = {}) {
   const slide = curSlide(), original = store();
   if (!slide) { toast('先新建一页。'); return; }
   const samePage = () => store() === original && curSlide()?.id === slide.id;
@@ -420,6 +421,22 @@ export async function insertVideo({ background = false, replace = null, poster =
     }
     if (!/\.(mp4|m4v|webm|mov)$/i.test(file.name) || !file.size || file.size > 200 * 1024 * 1024) {
       throw new Error('请选择不超过 200 MB 的 MP4、M4V、WebM 或 MOV 视频。');
+    }
+    if(scene){
+      const rev=slide.rev,project=S.projectId;
+      const check=()=>{if(!samePage()||curSlide().rev!==rev)throw Error('页面发生变化，未覆盖现有视频。')};
+      if (!/\.mp4$/i.test(file.name))throw Error('全屏视频场景请使用 H.264 MP4。');
+      const settings=await filmSetup(file,slide,openSheet);
+      if(!settings)return;
+      check();
+      const asset=await uploadImage(settings.preview);
+      check();
+      const src=await sendVideo(file,project);
+      if(!src)return;
+      check();
+      const id=uid('vid');
+      original.commit(filmOps({...settings,id,slide:curSlide(),src,poster:asset.src}),'全屏视频场景');
+      select([id]);return;
     }
     const dim = await readVideo(file);
     if (!samePage()) return;

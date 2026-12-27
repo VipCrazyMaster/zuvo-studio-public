@@ -70,7 +70,7 @@ export async function saveCopy({home,project,name,bytes,choose,signal}){
   safeLeaf(name);
   if(!choose)throw bad('请使用桌面版的保存窗口。');
   if(!bytes){
-    if(!/^[A-Za-z0-9_-]+-r\d+\.(pptx|pdf)$/i.test(name)) throw bad('请选择已经导出的 PPTX 或 PDF。');
+    if(!/^[A-Za-z0-9_-]+-r\d+\.(pptx|pdf)$/i.test(name)&&name!==project.id+'-interactive-r'+project.deck.revision+'.zip') throw bad('请选择已经导出的 PPTX、PDF 或当前版本交互包。');
     const file=path.join(project.dir,'exports',name);
     if(!(await fs.lstat(file)).isFile())throw bad('导出文件不存在。');
     bytes=await fs.readFile(file);

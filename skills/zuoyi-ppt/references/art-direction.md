@@ -14,6 +14,14 @@ An art direction is one token set: colour roles, faces, a type scale, an image t
 
 The user’s brief and audience take precedence over these defaults.
 
+### Applying these choices
+
+Find the moment or object that explains the page. Keep the strongest part of the photograph large enough to recognize from the back of the room. For engineering, show the actual equipment, measurement or part when available. Let the geometry of the subject determine the crop and alignment. A foreground edge can cross a title or frame when the letterforms remain legible. Keep the viewing path clear across all animation states.
+
+Choose a display face by the shape of its letters at presentation size. Use a different, quieter face for explanations and give numbers enough space to change. A small title, awkwardly framed photograph and rows of equally weighted labels rarely communicate a hierarchy. Remove weak labels before reducing the font size. Use restrained color, material, light and shadow to separate layers.
+
+Carry this same care through video, buttons, simulations and reset controls. For motion-led subjects or audience interaction, follow [film and interaction guidance](film-and-interaction.md).
+
 ## 2. The three directions in the component library
 
 The user can pick one in the Studio (设计库 → 风格方向, shown as real pages). Then `theme.direction` names it and `theme.type` / `theme.colors` carry it: use that direction for components (`direction`) and new pages unless the request says otherwise. A user's pick is intent, not a cage: you still choose layout, imagery and motion. 设计库 → 动画 sets the deck's animation (`theme.motion_recipe`, motion.md §6.5); its 写进要求 button adds `用教程动画 <id>` to the request — load that recipe.

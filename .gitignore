@@ -1,4 +1,5 @@
 node_modules/
+desktop/windows/player/
 projects/*
 !projects/.gitkeep
 .zppt/

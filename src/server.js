@@ -36,6 +36,7 @@ import { wakeCodex } from './app/codex-wake.js';
 import { saveCopy } from './app/save-copy.js';
 import { ApiAgent } from './bridge/api-agent.js';
 import { prepareJobImages } from './bridge/image-generation.js';
+import { interactivePackages } from './export/interactive-package.js';
 import { StudioDsh, dshState } from './bridge/studio-dsh.js';
 import { WorkspaceFonts } from './app/workspace-fonts.js';
 import { StudioCodex, codexState } from './bridge/studio-codex.js';
@@ -101,6 +102,7 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
   const apiAgent = new ApiAgent(undefined,async(project,assets)=>(await inspectVisuals(project,[],assets)).assets);
   const codex = new StudioCodex(home, () => info, createCodex);
   const workspaceFonts = new WorkspaceFonts(home);
+  const interactions = interactivePackages(workspaceFonts);
   const printer=pdfPrinter(workspaceFonts);
   const dsh = new StudioDsh(home, () => info, createDsh);
   const builtins = ['codex','deepseek-harness'].includes(studio.target_agent_id);
@@ -434,8 +436,16 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
         return send(res,200,parts[3]==='trash'?store.trash(parts[2],b.revision):store.restore(parts[2],b.key));
       }
       const project = store.get(parts[2]);
+      interactions.watch(project);
       const sub = parts[3];
       const m = req.method;
+      if (sub==='interaction' && parts.length===4) {
+        if (m==='GET')return send(res,200,interactions.status(project));
+        if (m!=='POST'||transport!=='studio'||!req.headers['x-zppt-token']||req.headers.origin!=='http://'+req.headers.host)
+          throw new RuntimeError('FORBIDDEN','请在 Studio 内导出交互包。');
+        const {revision}=await readJson(req,2048);
+        return send(res,200,await interactions.ready(project,revision));
+      }
 
       if (!sub && m === 'GET') return send(res, 200, { ...project.snapshot(), codex: codexState(project), dsh: dshState(project), materials:project.materials.publicInfo(), practice: !!isPractice(project.dir), studio: { ...studio, attachments: { limits: project.attachments.limits, accept: ACCEPT } } });
 
@@ -670,7 +680,22 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
           throw new RuntimeError('STALE_PLAN','设计计划已变化，请重新构图。');
         return send(res,200,{...composeVisual(project.deck,brief,data.assets,plan,job?.animation_brief,job?.instruction),plan_id:plan?.id});
       }
-      if (sub === 'validate' && m === 'GET') return send(res, 200, project.validate({ review: true }));
+      if (sub === 'validate' && m === 'GET') {
+        const review=project.validate({review:true});
+        if(project.deck.slides.some(s=>s.elements.some(e=>e.scenario||e.link))){
+          const revision=project.deck.revision;
+          const current=interactions.status(project);
+          try {
+            review.interaction=current.phase==='preparing'?await interactions.ready(project,revision):current;
+          } catch { review.interaction=interactions.status(project); }
+          if(revision!==project.deck.revision)throw new RuntimeError('STALE_REVISION','文稿已变化，请重新检查。');
+          if(review.interaction.phase==='failed'){
+            review.issues.push({level:'error',code:'INTERACTION_MISMATCH',message:review.interaction.message});
+            review.ok=false;
+          }
+        }
+        return send(res,200,review);
+      }
 
       // Append the slides of a PowerPoint file to this project (?index= puts them at a position).
       if (sub === 'import-pptx' && m === 'POST') {
@@ -719,7 +744,7 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
       if (sub === 'exports' && m === 'GET' && parts[4]) {
         const file = path.join(project.dir, 'exports', path.basename(parts[4]));
         if (!fs.existsSync(file)) return send(res, 404, { error: { code: 'NOT_FOUND', message: 'no such export' } });
-        const mime=file.endsWith('.json')?'application/json':file.endsWith('.pdf')?'application/pdf':'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+        const mime=file.endsWith('.json')?'application/json':file.endsWith('.pdf')?'application/pdf':file.endsWith('.zip')?'application/zip':'application/vnd.openxmlformats-officedocument.presentationml.presentation';
         return sendFile(req,res,file,mime,{'content-disposition':`attachment; filename="${path.basename(file)}"`,'cache-control':'no-store'});
       }
 
@@ -814,6 +839,7 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
   // are synchronous and atomic, so there is nothing left to flush.
   const close = () => (closing ||= new Promise((r) => {
     clearInterval(sweeper);
+    interactions.close();
     const cleaning=Promise.all([quality.close(),hub.close()]);
     codex.close();
     dsh.close();

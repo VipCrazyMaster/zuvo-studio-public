@@ -74,7 +74,7 @@ function context(deck, scope) {
   const slides = deck.slides.flatMap((s,i) => {
     if (scope.kind !== 'deck' && !ids.has(s.id)) return [];
     const elements = s.elements.filter(e => scope.kind !== 'selection' || scope.element_ids.includes(e.id))
-      .map(e => Object.fromEntries(['id','type','x','y','w','h','rot','text','fontSize','color','fontFace','bold','shape','motion','locked','group',
+      .map(e => Object.fromEntries(['id','type','x','y','w','h','rot','text','fontSize','color','fontFace','bold','shape','motion','locked','group','link',
         ...(e.type==='chart'?chartFields.filter(k=>!['series','categories'].includes(k)):[]), ...(typeof e.fill === 'string' ? ['fill'] : [])].filter(k=>e[k] !== undefined).map(k=>[k,e[k]])));
     return [{ id:s.id, page:i+1, ...(scope.kind==='selection' ? {} : {title:s.title}), elements }];
   });
@@ -93,6 +93,10 @@ function check(deck, scope, ops, approved=new Map()) {
       if (!props) continue;
       for (const k of ['locked','src','poster','model3d','provenance','link','group','layer','__proto__','constructor']) {
         if(k==='src' && op.op==='add_element' && props===op.element && approved.get(props.src)===props.type)continue;
+        if(k==='layer' && op.op==='add_element' && props===op.element && props.type==='video' && props.layer==='background')continue;
+        if(k==='link' && op.op==='add_element' && props===op.element && props.link?.on!=='hover' &&
+            typeof props.link?.slide==='string' && Object.keys(props.link).every(key=>['slide','on'].includes(key)) &&
+            (deck.slides.some(s=>s.id===props.link.slide)||ops.some(o=>o?.op==='add_slide'&&o.slide_id===props.link.slide)))continue;
         if (Object.hasOwn(props,k)) fail('此编辑涉及受保护的属性。');
       }
       if (props.background !== undefined && typeof props.background !== 'string') fail('背景仅支持色值。');

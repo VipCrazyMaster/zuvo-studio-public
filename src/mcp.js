@@ -6,6 +6,7 @@
 //   Claude Code:  claude mcp add zuoyi-ppt -- node <repo>/src/mcp.js
 //   Codex:        [mcp_servers.zuoyi-ppt] command = "node", args = ["<repo>/src/mcp.js"]
 
+import {sceneBrief} from '../studio/scene-sources.js';
 import { authoringGuidance } from '../studio/agent-guidance.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -273,9 +274,9 @@ server.registerTool('zppt_attachment_to_asset', {
 // APP-018 visual material pipeline
 const provSchema = z.object({ kind: z.enum(['photo', 'generated', 'procedural', 'user', 'data', 'quote']).optional(), source: z.string().optional(), url: z.string().optional(), author: z.string().optional(), license: z.string().optional(), tool: z.string().optional(), prompt: z.string().optional(), note: z.string().optional(), claims: z.array(z.string()).optional() });
 server.registerTool('zppt_visual_styles', {
-  description: 'Return Studio bundled fonts, heading/body/numeral/caption pairings and editable text and shape preset props. Apply the props via apply_ops. Used bundled fonts embed in PPTX. Reserve decorative faces for short titles. Image-pick screens sources and tries the next candidate.',
+  description: 'Return automatic footage selection and interaction guidance, Studio bundled fonts, heading/body/numeral/caption pairings and editable text and shape preset props. Apply the props via apply_ops. Used bundled fonts embed in PPTX. Reserve decorative faces for short titles. Image-pick screens sources and tries the next candidate.',
   inputSchema: {},
-}, wrap(async () => ok({ fonts:FAMILIES.filter(f=>f.bundled), pairings:TYPE_PRESETS, lettering, surfaces })));
+}, wrap(async () => ok({ fonts:FAMILIES.filter(f=>f.bundled), pairings:TYPE_PRESETS, lettering, surfaces, footage:sceneBrief('sources'), interaction:sceneBrief('interactive') })));
 
 server.registerTool('zppt_pick_image', {
   description: 'Search licensed photographs, check original files for common watermarks, skip suspects and import the first matching candidate. Check scan and inspect the asset for relevance before placement.',

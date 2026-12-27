@@ -60,6 +60,14 @@
 - 在画布上方点「题字」，输入 2 至 12 个汉字，选择榜书、白墨、行草、浓墨、银锋或科技样式。双击题字可改字并保留动画。「保留标题字形」会把支持的字形和金属渐变写入矢量形状，PPSX 放映会自动保留支持的内置短标题与封面题字轮廓。普通 PPTX 可直接改字，字距与字形可能因本机字体变化。
 - 「工业发布」用得意黑排短标题，微软雅黑排正文，Bebas Neue 排数字。若放映电脑替换了中文字形，可从导出菜单选「保留标题字形」。支持的内置短标题将转换成 PowerPoint 矢量形状。长标题、混合格式与缺字均回退为文字。请保留 Studio 项目或普通 PPTX 以便改字。
 
+## 视频与交互
+
+“视频”菜单可以插入全屏视频场景，选择海报帧、标题和出现时间。自动视频页有分时题字时，在 Studio 或离线网页中提前点击或按向右键，可先看完当前组的入场。明确设置的导航、点击触发和拖动控件沿用各自行为。PowerPoint 的原生动画遵照文稿的触发设置。
+
+“实拍片源与选片指引”与“交互设计指引”供查阅。Studio 和 `zuoyi-ppt` Skill 已自带这些原则。你可以直接告诉 Agent 题目和用途。指定了素材、片库或本地限制时，按指定范围处理。未指定且可联网时，先比较内置片源，找不到适用的实拍再扩大检索。Agent 是否能自行检索和获取媒体，取决于它的联网能力和授权。
+
+“交互”菜单支持试算和跳转。普通 PPTX 显示初始结果并保留原生链接。Windows 桌面版在制作阶段准备交互包，校验通过后可直接导出。解压后打开 `Show.html`，或在配备桌面 PowerPoint 和 WebView2 的 Windows 电脑上启动 `ZuvoPlayer.exe`。Lite 版可导出离线网页。设计库的 `.ztemplate` 文件含编码后的素材，总大小上限 100 MiB。
+
 ## Charts 图表库
 
 1. 点击工具栏的 **图表**，或按 `Ctrl+K` 搜索“图表”。按类型、主题或名称筛选，点击缩略图进入编辑器。
@@ -183,7 +191,7 @@ node bin/zppt.js wait demo --forever
 command = "node"
 args = ["<checkout>/src/mcp.js"]
 tool_timeout_sec = 120
-env = { ZPPT_AGENT_ID = "codex", ZPPT_AGENT_NAME = "Codex", ZPPT_CLIENT_KIND = "codex", ZPPT_AGENT_SKILLS = "zuoyi-ppt@0.8.1" }
+env = { ZPPT_AGENT_ID = "codex", ZPPT_AGENT_NAME = "Codex", ZPPT_CLIENT_KIND = "codex", ZPPT_AGENT_SKILLS = "zuoyi-ppt@0.9.0" }
 ```
 
 修改配置后重启 Agent 客户端。其他支持 stdio MCP 的 Agent 可按其宿主的配置方式接入，并加载同一份 Skill。

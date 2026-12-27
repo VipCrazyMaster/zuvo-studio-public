@@ -5,6 +5,8 @@ import { applyBatch, newDeck, validateDeck, sanitizeRuns } from '../runtime/deck
 import { check,clean,unsafe,issue,addImage,blank,stepsFor,operations,user,MAX_OPS,digest,hash,validateTemplate,pack,sceneOf,assetRefs } from './codec.js';
 import { trace } from './workflow.js';
 import { phrases,sampleText,textLayers,fitHeading } from './examples.js';
+import { MOVIE_BYTES, IMAGE_BYTES } from '../../studio/template-limits.js';
+import { defaults as exampleScenario } from '../../studio/scenario.js';
 
 const size = text=>Array.from(text).length;
 const colors = /^[A-F0-9]{6}$/i;
@@ -52,7 +54,7 @@ function sourceBytes(p,src){
   check(/^assets\/[A-Za-z0-9_-]+\.(?:jpe?g|png|mp4)$/i.test(src),'仅支持已授权 PNG、JPEG 或 MP4');
   const f=p.resolveAsset(src);
   check(f && !fs.lstatSync(f).isSymbolicLink() && path.dirname(fs.realpathSync(f))===fs.realpathSync(p.assetsDir)
-    &&fs.statSync(f).size<=8*1024*1024,'本地图片缺失或超出限制');
+    &&fs.statSync(f).size<=(/\.mp4$/i.test(src)?MOVIE_BYTES:IMAGE_BYTES),'本地媒体缺失或超出模板限制');
   return fs.readFileSync(f);
 }
 export function writeText(e,text){
@@ -77,6 +79,7 @@ function maxLength(e){
   return Math.min(5000,Math.max(size(e.text),line*rows));
 }
 function sourceRole(e){
+  if(e.role==='interactiveNav' && e.type==='shape' && e.link?.slide)return 'interactiveNav';
   return /^(?:title|hero|eyebrow|image|number|note|label|body|heading|caption|subject|kpi|value|background|subtitle|decoration|chart|card|meta|rule)(?:[_-][a-z]{1,16})?\d*$/.test(e.role||'')?e.role:e.textRole||e.layer||e.type;
 }
 function denied(e){return e.opacity===0||e.w===0||e.h===0||e.x+e.w<=0||e.y+e.h<=0||e.x>=1280||e.y>=720;}
@@ -151,6 +154,7 @@ export function extract(p,o) {
     for(const original of s.elements){
       const id=map.get(original.id);
       const e=structuredClone(original);
+      if(e.scenario){e.scenario={...exampleScenario};scan.metadata++;}
       for(const k of ['name','alt','provenance','rev']){if(k!=='rev'&&e[k])scan.metadata++;delete e[k];}
       e.id=id;
       if(e.group)e.group=anon(e.group,'g');
@@ -171,7 +175,11 @@ export function extract(p,o) {
         const key='video'+scan.video,permit=licenses[key];
         const supported=!hidden&&/^assets\/[A-Za-z0-9_-]+\.mp4$/i.test(e.src);
         const approved=permit?.confirmed===true&&supported;
-        images.push({key,supported,approved,video:true,preview:supported?e.poster:null,target:id});
+        const videoFile=supported && p.resolveAsset(e.src);
+        const posterFile=supported && e.poster && p.resolveAsset(e.poster);
+        const length=file=>file && fs.existsSync(file) && fs.lstatSync(file).isFile()?fs.statSync(file).size:0;
+        images.push({key,supported,approved,video:true,preview:supported?e.poster:null,target:id,
+          mediaBytes:length(videoFile)+length(posterFile)});
         if(approved){
           e.src=addImage(assets,sourceBytes(p,e.src),permit,true);
           e.muted=true;

@@ -84,6 +84,7 @@ export function compose({body,config,draft,button,field,tick,area,act,el,val,on,
         <div class="hb-pair"><h4>分享素材</h4><span id="hbChosen"></span></div>
         ${images.length?`
           ${photos.length?tick('allowPhotos','我有权分享这些图片，全部保留',photos.every(im=>choices[im.key]?.confirmed)):''}
+          <p class="hb-tip">模板包上限 100 MiB，含编码后的素材。</p>
           <p class="hb-tip">可逐张选择。未选图片只保留透明位置${images.some(im=>im.video)?'，视频及海报请逐项确认':''}。</p>
           <details class="hb-shared"><summary>统一署名与许可</summary>
           ${field('batchCredit','作者与出处',credit,'maxlength="160"')}${field('batchLicense','许可',license,'maxlength="90"')}</details>

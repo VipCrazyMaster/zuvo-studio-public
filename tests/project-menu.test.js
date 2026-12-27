@@ -123,11 +123,11 @@ test('localised toolbar and permanent delete confirmation on a real canvas',asyn
     await p.goto(srv.info.url+'/?project=ppt-001');
     await p.waitFor("document.querySelector('#projName')?.textContent==='听潮记'");
     const labels=()=>p.eval("[...document.querySelectorAll('#insertBar button')].map(b=>b.lastChild.textContent)");
-    const zh=['文字','字体库','题字','视频','图片','图表','设计库','背景'];
+    const zh=['文字','字体库','题字','视频','图片','图表','交互','设计库','背景'];
     assert.deepEqual(await labels(),zh);
     assert.equal(await p.eval("!!document.querySelector('[data-ins=shape]')"),false);
     await p.clickSel('.top [data-lang-switch]');
-    assert.deepEqual(await labels(),['Text','Font library','Title','Video','Image','Chart','Design library','Background']);
+    assert.deepEqual(await labels(),['Text','Font library','Title','Video','Image','Chart','Interact','Design library','Background']);
     for (const width of [1510,1010,810,740]){
       await p.resize(width,850);
       await p.waitFor("(()=>{const bar=document.querySelector('#insertBar');return bar.offsetWidth<=bar.parentElement.offsetWidth&&bar.scrollWidth<=bar.clientWidth+1&&[...bar.querySelectorAll('button')].every(b=>b.offsetWidth>0&&b.scrollWidth<=b.clientWidth+1)})()");

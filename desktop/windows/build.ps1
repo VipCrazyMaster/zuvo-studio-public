@@ -67,6 +67,7 @@ foreach($name in 'src','studio','previews','skills','node_modules','bin','packag
   }else{Copy-Item -LiteralPath $from -Destination $to -Force}
 }
 Copy-Item -LiteralPath "$PSScriptRoot\Start Zuvo Studio.cmd" -Destination $dest -Force
+& "$PSScriptRoot\build-player.ps1" -OutputDir "$app\desktop\windows\player" -ToolsDir $ToolsDir
 if($StageOnly){
   # Keep one public launch path in portable archives. Workspace stays at the root.
   $runtime=Join-Path $dest 'runtime'
@@ -96,7 +97,7 @@ foreach($leaf in 'ZuvoInstall.ini','Uninstall.exe','Start Zuvo Studio.lnk'){
   $checks+='Call CheckExistingFile'
 }
 [IO.File]::WriteAllLines("$assets\check-files.nsh",[string[]]$checks,[Text.UTF8Encoding]::new($true))
-$exe=Join-Path $OutputDir 'Zuvo-Studio-1.3.3-Setup-x64.exe'
+$exe=Join-Path $OutputDir 'Zuvo-Studio-1.3.4-Setup-x64.exe'
 & $nsis /INPUTCHARSET UTF8 /V2 "/DPAYLOAD=$dest" "/DASSETS=$assets" "/DOUTPUT=$exe" "$PSScriptRoot\installer.nsi"
 if($LASTEXITCODE){throw 'NSIS build failed'}
 Get-FileHash -LiteralPath $exe

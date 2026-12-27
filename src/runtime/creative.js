@@ -70,7 +70,7 @@ export function creativeBrief(job, choice, theme) {
     visual_review:'先用 zppt_visual_review 比较候选主图的纹理与文字落点。完成构图后按页检查真实字体边界、局部对比度、景别重复及动画焦点，随后逐页看渲染。每批最多 8 项。',
     visuals: noPictures(text) ? '尊重用户的无图要求' : job.animation_brief?.media === 'local' ?
       '仅用用户允许的项目素材、文件和附件。实景使用对应实拍，不联网、不生图。缺少所需实拍时说明缺口。' :
-      '实景按权限优先用 zppt_search_images 联网比较实拍候选，按来源、授权和可核实的摄影奖项或入选记录筛选，再用 zppt_fetch_image 导入。创意插画可生图后 image-add。检查裁切并实际放入页面。数据图表用 zppt_chart_design 核对单位。',
+      '视频按指定素材、内置片库、授权扩展搜索的顺序选片，查看 resources.footage 或 zppt_visual_styles。只在需要静态照片时用 zppt_search_images 联网比较实拍候选，按来源、授权和可核实的摄影奖项或入选记录筛选，再用 zppt_fetch_image 导入。创意插画可生图后 image-add。检查裁切并实际放入页面。数据图表用 zppt_chart_design 核对单位。',
     typography: oneFace(text) ? '保持用户指定字体，以字重和字号区分层级。' :
       '主题先设 heading/body/numeral/caption。让实际文字使用 2–3 种相配字体，区分标题、正文、数字或注释。',
     animation: requestsStatic(text) ? '用户明确要求静态。' :

@@ -315,7 +315,19 @@ function elementPanel(id) {
   if(e0.type==='chart'){
     const edit=bgBtn('编辑图表与数据',()=>openCharts(el()));
     syncers.push(()=>{edit.disabled=!!el().locked});
-    out.push(section('图表',edit,select('视觉主题',styles.map(v=>({v,text:themes[v].name})),()=>el().chartTheme||'',v=>{
+    const axis=h('label','ins-chart-height','<span>图表高度</span><output></output><input aria-label="图表高度" type="range" min="60" max="720" step="1">');
+    const slider=axis.querySelector('input'),output=axis.querySelector('output');
+    slider.oninput=()=>{
+      if(el().locked)return;
+      const height=Number(slider.value);
+      set({h:height});output.textContent=height+' px';
+    };
+    slider.onchange=()=>S.store.flush();
+    syncers.push(()=>{
+      slider.disabled=!!el().locked;
+      slider.value=el().h;output.textContent=Math.round(el().h)+' px';
+    });
+    out.push(section('图表',edit,axis,select('视觉主题',styles.map(v=>({v,text:themes[v].name})),()=>el().chartTheme||'',v=>{
       if(!el().locked)changeCharts(v,[el()]);
     }),bgBtn('将此主题应用至全稿图表',()=>{
       const charts=view().slides.flatMap(s=>s.elements).filter(e=>e.type==='chart'&&!e.locked);

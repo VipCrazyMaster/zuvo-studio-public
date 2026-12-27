@@ -2,6 +2,7 @@
 // keyboard all do exactly the same thing.
 import { pageCommand } from './page-command.js';
 import { confirmPage, propose } from './review.js';
+import { taskImages } from './image-generation.js';
 import { S, esc, openSheet, TOKEN, api, view, curSlide, slideIndex, invalidate, toast, uid, clamp } from './core.js';
 
 const store = () => S.store;
@@ -266,12 +267,14 @@ export async function sendInstruction(text, { steer = false, attachments = [], r
   // model change. A late stage event must not retarget a draft to another page.
   const project = S.projectId, session = store(), provider = S.provider;
   const sc = structuredClone(effectiveScope()), routing = currentRouting(), materials=S.materials?.ref;
+  const images=taskImages(reference,sc);
   text = text.trim(); if (!text && !attachments.length) return false;
   if (S.scope.kind === 'slides' && effectiveScope().kind !== 'slides') { toast('选中的页面已经不在了，请重新选择范围。', { kind: 'err' }); return false; }
   const command = !reference && !steer && !attachments.length && pageCommand(text);
   if (S.modelUpdate?.project === project && !(await S.modelUpdate.done)) return false;
   await session.settle();
   if (project !== S.projectId || session !== store() || provider !== S.provider || materials!==S.materials?.ref ||
+      images!==taskImages(reference,sc) ||
       JSON.stringify(sc) !== JSON.stringify(effectiveScope())) {
     toast('编辑范围有变化，请核对后再发送。', {kind:'err'}); return false;
   }
@@ -290,13 +293,16 @@ export async function sendInstruction(text, { steer = false, attachments = [], r
   }
   if (provider === 'api') {
     if (steer) {toast('API 模式暂不支持插话。',{kind:'err'});return false;}
-    return propose(text || '请根据附件提炼内容并生成可编辑的演示稿。',sc,attachments,reference);
+    return propose(text || '请根据附件提炼内容并生成可编辑的演示稿。',sc,attachments,reference,images);
   }
   const where = sc.kind === 'deck' ? { scope_kind: 'deck' }
     : sc.kind === 'slides' ? { scope_kind: 'slides', slide_ids: sc.slide_ids }
       : { slide_id: sc.slide_id, element_ids: sc.element_ids || [], region: sc.region || null };
   try {
-    await api(`/projects/${S.projectId}/jobs`, { method: 'POST', headers:{'x-zppt-client':'studio'},body: JSON.stringify({ instruction: text, ...where, ...(reference?{animation_brief:reference}:{}), ...(materials ? {material_ref:materials} : {}), mode: steer ? 'steer' : 'queue', routing, ...(attachments.length ? { attachments } : {}) }) });
+    await api(`/projects/${S.projectId}/jobs`, { method: 'POST', headers:{'x-zppt-client':'studio'},body: JSON.stringify({
+      instruction:text, ...where, image_generation:images, ...(reference?{animation_brief:reference}:{}),
+      ...(materials ? {material_ref:materials} : {}), mode: steer ? 'steer' : 'queue', routing, ...(attachments.length ? { attachments } : {})
+    }) });
     return true;
   } catch (e) { toast(e.message, { kind: 'err' }); return false; }
 }

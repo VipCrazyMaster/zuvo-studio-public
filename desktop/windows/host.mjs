@@ -19,7 +19,16 @@ const focus=()=>{
   const child=spawn(desktop,['--activate'],{cwd:app,stdio:'ignore',windowsHide:true});
   child.on('error',()=>{});child.unref();
 };
-const owner=managed?await claimWindow(focus):null;
+const pilot=fs.existsSync(path.join(portable,'portable.host'))&&fs.existsSync(path.join(portable,'hub-pilot.host'));
+const hubFile=path.join(portable,'hub-origin.txt');
+const online=pilot&&fs.existsSync(hubFile);
+if(online){
+  const origin=fs.readFileSync(hubFile,'utf8').trim();
+  const url=new URL(origin);
+  if(url.protocol!=='https:'||origin!==url.origin)throw Error('Invalid community HTTPS origin.');
+  process.env.ZUVO_HUB_URL=url.origin;
+}
+const owner=managed?await claimWindow(focus,undefined,online?'hub-online':pilot?'hub-pilot':''):null;
 if(managed&&!owner)process.exit(0);
 const {startServer,studioConfig}=await import('../../src/server.js');
 fs.mkdirSync(home,{recursive:true});

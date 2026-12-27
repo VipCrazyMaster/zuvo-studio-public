@@ -9,6 +9,8 @@ import { startServer } from '../src/server.js';
 import { client } from '../src/client.js';
 import { catalog, DSH, findHarness, harnessOptions } from '../src/bridge/dsh-acp.js';
 import { launchBrowser } from './helpers/browser.js';
+import { createServer } from 'node:http';
+import { encodePng } from '../src/components/png.js';
 
 const modelId = name=>JSON.stringify(['deepseek-account',name]);
 const one = modelId('deepseek-flash'), two = modelId('deepseek-v4-pro');
@@ -137,6 +139,48 @@ test('DSH uses project tools, validates selection, pins each turn and cancels ac
   await c.cancelJob('test',second.id);
   await until(async()=> (await c.snapshot('test')).dsh.phase==='ready');
   assert.equal((await api('disconnect')).status,200);
+});
+
+test('Harness account edits use a separate image endpoint only within a live authorized job',async t=>{
+  const {srv,api,harness:h,c}=await create(t);
+  const calls=[];
+  const provider=createServer(async(req,res)=>{
+    let body='';
+    for await(const chunk of req)body+=chunk;
+    calls.push([req.url,req.headers.authorization,JSON.parse(body)]);
+    res.setHeader('content-type','application/json');
+    res.end(JSON.stringify({data:[{b64_json:encodePng(40,25,()=>[40,20,100,255]).toString('base64')}]}));
+  });
+  await new Promise(resolve=>provider.listen(0,'127.0.0.1',resolve));
+  t.after(()=>provider.close());
+  await api('connect');
+  const project=srv.store.get('test');
+  await until(()=>project.dsh?.phase==='ready');
+  const image_generation={source:'api',base:'http://127.0.0.1:'+provider.address().port+'/v1',key:'dsh-image-secret',model:'art'};
+  const send=(config,brief)=>fetch(srv.info.url+'/api/projects/test/jobs',{method:'POST',
+    headers:{origin:srv.info.url,'x-zppt-token':srv.info.token,'x-zppt-client':'studio'},
+    body:JSON.stringify({instruction:'绘制插画',slide_id:'s',image_generation:config,animation_brief:brief,
+      routing:{mode:'manual',target_agent_id:DSH}})});
+  assert.equal((await send({source:'codex'})).status,400);
+  const job=await (await send(image_generation)).json();
+  await until(()=>h.history.length===1);
+  assert.match(h.history[0].text,/"image_generation":\{"model":"art"\}/);
+  assert.equal(h.history[0].model,one);
+  assert.doesNotMatch(JSON.stringify([h.history,job,project.snapshot()]),/dsh-image-secret/);
+  const args={prompt:'纸飞机插画'};
+  const result=await h.call('zppt_generate_image',args);
+  assert.equal(result.isError,false,JSON.stringify(result));
+  assert.equal(JSON.parse(result.content[0].text).width,40);
+  assert.equal((await h.call('zppt_generate_image',{prompt:'第二张'})).isError,false);
+  await c.cancelJob('test',job.id);
+  await until(()=>project.dsh.phase==='ready');
+  const local=await (await send(image_generation,{theme:'本地',media:'local'})).json();
+  await until(()=>h.history.length===2);
+  assert.equal((await h.call('zppt_generate_image',args)).isError,true);
+  assert.deepEqual(calls,[args.prompt,'第二张'].map(prompt=>['/v1/images/generations','Bearer dsh-image-secret',{model:'art',prompt,n:1}]));
+  await c.cancelJob('test',local.id);
+  for(const file of [project.jobsFile,project.eventsFile,path.join(project.assetsDir,'provenance.jsonl')])
+    assert.doesNotMatch(fs.readFileSync(file,'utf8'),/dsh-image-secret/);
 });
 
 test('English and Chinese UI, agent selection, draft, slide contents and library search', {timeout:60000},async t=>{

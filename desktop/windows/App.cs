@@ -23,6 +23,10 @@ class Studio : Form {
     static readonly string Root = File.Exists(Path.Combine(HostFolder,"portable.host"))
         ? Path.GetFullPath(Path.Combine(HostFolder,"..")) : HostFolder;
     static readonly string App = Path.Combine(Root, "app");
+    static readonly bool HubPilot = File.Exists(Path.Combine(HostFolder,"portable.host")) &&
+                                    File.Exists(Path.Combine(HostFolder,"hub-pilot.host"));
+    static readonly bool HubOnline = HubPilot && File.Exists(Path.Combine(HostFolder,"hub-origin.txt"));
+    static readonly string HubTitle = HubOnline?" · 设计社区云端内测":HubPilot?" · Design Hub 内测":"";
     static readonly string Home = Path.Combine(Root, "Workspace");
     static readonly bool Chinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
     static string Tr(string cn,string en) { return Chinese ? cn : en; }
@@ -125,12 +129,13 @@ class Studio : Form {
         Application.SetCompatibleTextRenderingDefault(false);
         hosted=args.Length==1&&args[0]=="--workspace-service";
         bool first;
-        using(var gate=new Mutex(true, @"Local\Zuvo.Studio.Desktop.1", out first)){
+        using(var gate=new Mutex(true, HubOnline ? @"Local\Zuvo.Studio.HubOnline.1" : HubPilot ? @"Local\Zuvo.Studio.HubPilot.1" : @"Local\Zuvo.Studio.Desktop.1", out first)){
           if(!first) {
              foreach(var other in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName)){
                 try {
                     if(other.Id==Process.GetCurrentProcess().Id ||
                        other.SessionId!=Process.GetCurrentProcess().SessionId)continue;
+                    if(HubPilot && !String.Equals(other.MainModule.FileName,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase)) continue;
                     var h=other.MainWindowHandle;
                     if(h==IntPtr.Zero)continue;
                     if(IsIconic(h))ShowWindowAsync(h,9);
@@ -153,7 +158,7 @@ class Studio : Form {
     }
     public Studio(bool presenter) {
         presentation=presenter;
-        Text="Zuvo Studio";
+        Text="Zuvo Studio"+HubTitle;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Graphite;
         StartPosition=FormStartPosition.CenterScreen;
@@ -316,7 +321,7 @@ class Studio : Form {
         };
         web.ContainsFullScreenElementChanged+=(s,e)=>Fullscreen(web.ContainsFullScreenElement);
         web.WindowCloseRequested+=(s,e)=>Close();
-        web.DocumentTitleChanged+=(s,e)=>{Text=web.DocumentTitle.Length>0?web.DocumentTitle:"Zuvo Studio";};
+        web.DocumentTitleChanged+=(s,e)=>{Text=(web.DocumentTitle.Length>0?web.DocumentTitle:"Zuvo Studio")+HubTitle;};
         web.DownloadStarting+=(s,e)=>{
             var leaf=Path.GetFileName(e.ResultFilePath);
             bool stockFont=Local(e.DownloadOperation.Uri)&&new Uri(e.DownloadOperation.Uri).AbsolutePath.StartsWith("/studio/typefaces/",StringComparison.Ordinal)&&leaf.EndsWith(".ttf",StringComparison.OrdinalIgnoreCase);

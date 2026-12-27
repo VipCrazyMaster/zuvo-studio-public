@@ -84,7 +84,7 @@ test('two browser windows: author through the tutorial, publish sanitized versio
     active=a;await a.btn('back');await a.btn('tab-mine');
     await a.p.waitFor("document.querySelector('.hb-sub span')?.textContent.includes('1')");
     active=b;await b.btn('download');await b.wait('[data-hb=install]');
-    await b.click('[data-k=reviewed]');await b.btn('install');
+    await b.click('.hb-controls details:has([data-k=reviewed]) > summary');await b.click('[data-k=reviewed]');await b.btn('install');
     await b.wait('.hb-ok');await b.btn('use');
     await b.set('ve3','冬日来信');await b.set('ve8','海拔两千米');await b.set('ve13','入夜');
     await b.set('tempo','1.25');
@@ -124,5 +124,60 @@ test('two browser windows: author through the tutorial, publish sanitized versio
     await Promise.all(sides.map(s=>s.close()));
     await hub.close();
     fs.rmSync(root,{recursive:true,force:true,maxRetries:4});
+  }
+});
+
+test('invited Studio trial: create, invite, submit, check cover, approve, like and apply without recipe installation', {timeout:100000},async t=>{
+  if(!process.getBuiltinModule?.('node:sqlite'))return t.skip('Local pilot needs node:sqlite');
+  const browser=await launchBrowser({width:1490,height:960});
+  if(!browser)return t.skip('Chrome unavailable');
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'zuvo-hub-trial-'));
+  const srv=await startServer({home,port:0,writeInfo:false});
+  if(proof)fs.mkdirSync(proof,{recursive:true});
+  const ui=driver(browser), c=client(srv.info);
+  const password=crypto.randomUUID();
+  const auth=async(name,invite)=>{
+    if(invite){await ui.btn('register');await ui.set('invite',invite);}
+    await ui.set('account',name);await ui.set('password',password);
+    if(await ui.js("!!document.querySelector('[data-k=repeat]')"))await ui.set('repeat',password);
+    await ui.btn('enter');await ui.wait('[data-hb=logout]');
+  };
+  const out=async()=>{await ui.btn('logout');await ui.wait('[data-k=account]');};
+  try{
+    const {id}=await createExample(c);
+    await ui.goto(srv,id);
+    await ui.btn('cloud');await ui.wait('[data-k=repeat]');await ui.shot('pilot-01');
+    await auth('审稿人');
+    await ui.btn('admin');await ui.shot('pilot-02');await ui.btn('generate');await ui.wait('[data-k=code]');
+    const invite=await ui.js("document.querySelector('[data-k=code]').value");
+    await ui.btn('return');await out();await auth('山野',invite);
+    await ui.btn('mine');await ui.click('.hb-item');await ui.wait('[data-k=ai]');
+    await ui.set('ai','no');
+    await ui.click('[data-k=grant]');await ui.shot('pilot-publish');
+    await ui.btn('confirmPublish');await ui.wait('.hb-receipt');
+    await ui.btn('back');await out();await auth('审稿人');
+    await ui.btn('tab-pending');await ui.wait('.hb-item');
+    await ui.wait('.hb-cover .hb-jpeg');
+    await ui.shot('pilot-03');await ui.click('.hb-item');await ui.wait('[data-hb=play]');
+    await ui.btn('play');await ui.wait('.hb-film');await ui.click('[data-k=inspected]');
+    await ui.shot('pilot-04');await ui.btn('approve');await ui.wait('.hb-empty');await ui.btn('discover');await ui.btn('tab-latest');
+    await ui.wait('.hb-quick');assert.equal(await ui.js("!!document.querySelector('.hb-pages')"),false);
+    await ui.btn('like0');await ui.p.waitFor("document.querySelector('[data-hb=like0]').getAttribute('aria-pressed')==='true'");
+    await ui.btn('like0');await ui.btn('star0');await ui.btn('tab-stars');await ui.wait('.hb-item');await ui.btn('star0');await ui.wait('.hb-empty');await ui.btn('discover');
+    await ui.shot('pilot-gallery');
+    await ui.click('.hb-item');await ui.wait('[data-hb=like]');
+    await ui.btn('like');await ui.wait('.hearted');await ui.btn('star');await ui.wait('[data-hb=star].current');
+    await ui.shot('pilot-05');await ui.btn('useOnline');await ui.wait('[data-k=ve3]');
+    await ui.set('ve3','归途');await ui.btn('apply');
+    await ui.p.waitFor("S.projectId!=='mountain-study'&&S.store.view().slides.length===3&&S.connected");
+    const applied=await c.snapshot(await ui.js('S.projectId'));
+    assert.equal(applied.deck.slides[0].elements[2].text,'归途');
+    assert.equal((await c.snapshot(id)).deck.slides[0].elements[2].text,'山间的光');
+    assert.deepEqual(browser.page.errors,[]);
+  }catch(e){
+    console.error('trial view',await ui.js("document.querySelector('.hb-error')?.textContent"),browser.page.errors.slice(-2));
+    throw e;
+  }finally{
+    await browser.close();await srv.close();fs.rmSync(home,{recursive:true,force:true,maxRetries:4});
   }
 });

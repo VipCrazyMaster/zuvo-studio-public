@@ -389,9 +389,10 @@ function shapeElement(kind, w, h, lw, r, path) {
 }
 
 import {chartSVG} from './chart-render.js';
+import {chartProblem as legacyChartProblem} from './chart-model.js';
 let chartId=0;
 function renderChart(el, theme) {
-  if(el.chartTheme || !['bar','column','line','pie','doughnut'].includes(el.chartType)){
+  if(el.chartTheme || !legacyChartProblem({...el,chartTheme:'consulting'}) || !['bar','column','line','pie','doughnut'].includes(el.chartType)){
     const holder=document.createElement('div');
     try{holder.innerHTML=chartSVG(el,'zc'+(++chartId));return holder.firstElementChild}
     catch(e){holder.textContent=e.message;return holder}

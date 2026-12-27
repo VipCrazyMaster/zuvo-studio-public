@@ -5,9 +5,11 @@ import { RuntimeError, newDeck, applyBatch, validateDeck } from '../runtime/deck
 import { mp4Duration } from '../export/motion.js';
 import { imageSize } from '../export/effects.js';
 import { encodePng } from '../components/png.js';
+import { parsePath } from '../../studio/path.js';
 
 export const MAX_BYTES = 24 * 1024 * 1024;
 export const MAX_OPS = 4000;
+const MAX_ASSETS = 160;
 export const hash = data => crypto.createHash('sha256').update(data).digest('hex');
 export const json = data => JSON.stringify(data);
 export const digest = v => hash(json(v));
@@ -19,23 +21,40 @@ export const keys = (v, names) => check(record(v) && Object.keys(v).every(k => n
 export const ID = /^[a-f0-9]{64}$/;
 export const sourceId = id => { check(typeof id==='string' && ID.test(id));return id; };
 export const unsafe = /(?:[a-z][a-z\d+.-]*:\/\/|data:|javascript:|file:|[a-z]:[\\/]|\\\\|\/(?:home|Users|root|mnt|var|tmp)\/|[\w.+-]+@[\w.-]+\.\w+|(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)|(?:sk-|ghp_|github_pat_|Bearer\s+)[\w-]{6}|(?:token|secret|password|api.?key|密码|凭据|提示词|prompt)\s*[:=：]|私钥|BEGIN [A-Z ]*PRIVATE|<\s*\/?\s*(?:script|svg|html|iframe|object|a\s)|[\x00-\x08\x0b\x0c\x0e-\x1f])/i;
-export function clean(text, max=200) {
-  check(typeof text === 'string' && text.length<=max && !unsafe.test(text), '字段含敏感内容、网址、路径或超长文本，请删除后重试');
+export function clean(text, max=200, label='字段') {
+  check(typeof text==='string',label+'应为文字。');
+  check(text.length<=max,label+'超过 '+max+' 个字符，请缩短。');
+  check(!unsafe.test(text),label+'含敏感内容、网址、路径或不支持的字符，请修改后重试。');
   return text;
 }
-export const blank = encodePng(160,90,(x,y)=> {
-  const t=(x+y)/250;return [24+48*t,48+75*t,75+80*t,255];
-});
+// Keep the slot, geometry, mask and animation without painting a solid
+// rectangle over other layers when the author withholds artwork.
+export const blank = encodePng(16,9,()=>[0,0,0,0]);
 
-function bounded(value, depth=0, count={n:0}) {
-  check(depth<=18 && ++count.n<145000,'模板嵌套或节点过多');
-  if (typeof value==='string' && !/^(?:assets\/)?[a-f0-9]{64}(?:\.(?:jpg|png|mp4))?$/.test(value)) clean(value,48000);
-  else if (typeof value==='number') check(Number.isFinite(value)&&Math.abs(value)<1e9);
+function bounded(value, depth=0, count={n:0}, where='模板', branch='root') {
+  check(depth<=18 && ++count.n<145000,where+'嵌套或节点过多');
+  if (typeof value==='string' && !/^(?:assets\/)?[a-f0-9]{64}(?:\.(?:jpg|png|mp4))?$/.test(value)) clean(value,48000,where);
+  else if (typeof value==='number') check(Number.isFinite(value)&&Math.abs(value)<1e9,'数字超出范围');
   else if (value && typeof value==='object') {
     check(Object.keys(value).length<=MAX_OPS,'数组过长');
     for(const [key,v] of Object.entries(value)){
       check(/^[a-zA-Z0-9_-]{1,90}$/.test(key) && !['__proto__','constructor','prototype'].includes(key));
-      bounded(v,depth+1,count);
+      // Only actual paths on slide objects are geometry. They must parse with
+      // the same bounded grammar as the deck editor, never as arbitrary text.
+      if(key==='path'&&branch==='element'&&((value.type==='shape'&&value.shape==='custom')||
+          (value.type==='image'&&value.clip==='custom'))){
+        check(typeof v==='string'&&v.length<=300000,where+'的矢量轮廓超过 30 万字符，请拆分图形。');
+        check(/^[MLCQZ0-9eE.\x20\t\r\n-]+$/i.test(v),where+'的矢量轮廓含非法字符。');
+        try{parsePath(v);}catch{issue(where+'的矢量轮廓不完整或过于复杂，请在原稿中检查此图形。');}
+        continue;
+      }
+      let next='',pos=where;
+      if(branch==='root'&&key==='scene')next='scene';
+      if(branch==='scene'&&key==='slides')next='slides';
+      if(branch==='slides'&&Array.isArray(value)){next='slide';pos='第 '+(Number(key)+1)+' 页';}
+      if(branch==='slide'&&key==='elements')next='elements';
+      if(branch==='elements'&&Array.isArray(value)){next='element';pos=where+' · 对象 '+(Number(key)+1);}
+      bounded(v,depth+1,count,pos,next);
     }
   }
 }
@@ -132,7 +151,7 @@ export function addImage(assets,buffer,rights,video=false) {
   const {bytes,type,w,h}=video?silentMovie(buffer):raster(buffer);
   const sha=hash(bytes), src='assets/'+sha+'.'+type;
   if(!assets.some(a=>a.src===src)){
-    check(assets.length<80,'图片数量超出限制');
+    check(assets.length<MAX_ASSETS,'媒体数量超过 '+MAX_ASSETS+' 份，请分批选择。');
     assets.push({src,sha,w,h,license:clean(rights.license,90),credit:clean(rights.credit,160),data:bytes.toString('base64')});
   }
   return src;
@@ -266,13 +285,14 @@ export function validateTemplate(t){
       for(const r of e.runs||[])if(r.fontFace)fonts.add(r.fontFace);
       if(e.type==='table')check(e.rows.length<=200&&e.rows.every(row=>row.length<=120));
       if(e.type==='chart')check(e.series.length<=32&&e.categories.length<=512&&e.series.every(x=>x.values.length<=512));
-      if(e.path)check(e.path.length<=20000);
+      if(e.path&&!(e.type==='shape'&&e.shape==='custom'||e.type==='image'&&e.clip==='custom'))
+        check(e.path.length<=20000,'路径过长，请检查图形类型。');
       if(e.motion)check(json(e.motion).length<=10000);
       targets.set(e.id,e);
     }
   }
   check([...fonts].every(f=>m.fonts.includes(f)&&typeof f==='string'&&!/[<>;{}"()\\]/.test(f)),'字体清单不完整或格式无效');
-  check(Array.isArray(t.assets)&&t.assets.length<=80);
+  check(Array.isArray(t.assets)&&t.assets.length<=MAX_ASSETS,'媒体数量超过 '+MAX_ASSETS+' 份，请分批选择。');
   const refs=assetRefs(scene);
   let pixels=0;
   for(const a of t.assets){

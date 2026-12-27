@@ -1,10 +1,10 @@
 # Zuvo Studio 1.3.3
 
-[![观看《四时之书》配乐版。实机演示选区改稿、动画编排和交互放映。](docs/media/zuvo-preview.webp)](https://zzyzuoyi-lab.github.io/zuvo-studio-public/)
+**和 AI 在同一份 PPT 上创作。** 给出主题，看 AI 在画布上逐页选图、排版、编排动画。想换一张图、改一行标题，可以直接动手，也可以框选后交给 AI。做完就能在 Studio 里放映，或导出 PPTX，到 PowerPoint 里接着改。
 
-**[▶ 观看完整宣传片《四时之书》](https://zzyzuoyi-lab.github.io/zuvo-studio-public/)** · 1 分 36 秒 · 1080p / 60 fps · 含配乐与操作音效　｜　[直接下载 MP4](https://raw.githubusercontent.com/zzyzuoyi-lab/zuvo-studio-public/gh-pages/Zuvo-Studio-1.0-Demo.mp4)
+[![播放《一句话，十页 PPT》，看 Zuvo Studio 如何从一句需求做出十页介绍 B 站的幻灯片](docs/media/zuvo-preview.webp)](https://zzyzuoyi-lab.github.io/zuvo-studio-public/)
 
-Zuvo Studio 是一款面向 Windows 的 PPT 创作工具。你可以直接在画布上编辑文字、图表和动画，也可以框选对象，把修改交给 Agent。每一步都能在同一份文稿里预览和撤销，导出后可在 PowerPoint 中继续编辑。
+**[▶ 观看《一句话，十页 PPT》](https://zzyzuoyi-lab.github.io/zuvo-studio-public/)** · 44 秒 · 1080p / 60 fps · 实机录屏，创作过程已加速　[下载 MP4](https://raw.githubusercontent.com/zzyzuoyi-lab/zuvo-studio-public/gh-pages/Zuvo-Studio-10-Slides.mp4) · [画面署名](THIRD_PARTY_NOTICES.md#demo-credits)
 
 **1.3.3 公开版** · [MIT 开源](LICENSE) · Windows x64 桌面版 / Lite 浏览器版 · Zuvo Studio Skill 0.8.1
 

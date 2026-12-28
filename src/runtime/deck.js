@@ -506,8 +506,10 @@ function sanitizeProps(type, props, { partial }) {
         if (!TEXT_ROLES.includes(v)) fail('INVALID_OP', `textRole must be ${TEXT_ROLES.join('|')}`);
         out[k] = v; break;
       case 'link': // jumps to a slide while presenting (PowerPoint 动作 → 超链接到 幻灯片: 单击鼠标 / 鼠标悬停)
-        if (!v || typeof v !== 'object' || Array.isArray(v) || typeof v.slide !== 'string' || !v.slide || Object.keys(v).some((x) => x !== 'slide' && x !== 'on') || (v.on !== undefined && !['click', 'hover'].includes(v.on))) fail('INVALID_OP', 'link must be {slide: "<slide id>", on?: "click"|"hover"}');
-        out[k] = v.on === 'hover' ? { slide: v.slide, on: 'hover' } : { slide: v.slide }; break;
+        if (!v || typeof v !== 'object' || Array.isArray(v) || typeof v.slide !== 'string' || !v.slide || Object.keys(v).some((x) => !['slide','on','key'].includes(x)) || (v.on !== undefined && !['click', 'hover'].includes(v.on))) fail('INVALID_OP', 'link must be {slide: "<slide id>", on?: "click"|"hover"}');
+        if(v.key!==undefined && (v.on==='hover' || typeof v.key!=='string' || !/^(?:Arrow(?:Up|Down|Left|Right)|[AB]|[1-9])$/.test(v.key)))
+          fail('INVALID_OP','link.key must be an arrow, A, B or 1–9 on a click link');
+        out[k] = v.on === 'hover' ? { slide: v.slide, on: 'hover' } : { slide: v.slide, ...(v.key?{key:v.key}:{}) }; break;
       case 'rot3d': { // 三维旋转 with 透视: x = X 旋转 (turn about the vertical axis), y = Y 旋转 (tilt), perspective = 透视 视角
         if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((x) => !['x', 'y', 'perspective'].includes(x))) fail('INVALID_OP', 'rot3d must be {x?, y?, perspective?} in degrees');
         const r = {};

@@ -170,6 +170,15 @@ function draw(animateGroup = -1, offset = 0, settleEntrances = false) {
   });
   for (const [el, items] of running) applyAnimation(el, items, offset);
   bindTriggers(node,slide);
+  const hint = document.querySelector('#bar #pos + span');
+  if(hint){
+    const keys=slide.elements.map(el=>el.link?.key).filter(Boolean);
+    if(!hint.dataset.standard)hint.dataset.standard=hint.textContent;
+    const symbols={ArrowLeft:'←',ArrowUp:'↑',ArrowDown:'↓',ArrowRight:'→'};
+    hint.textContent=keys.length
+      ? (document.documentElement.lang==='en'?'Click a choice or press ':'点击选项或按 ')+keys.map(k=>symbols[k]||k).join('  ')+'  ·  F'
+      : hint.dataset.standard;
+  }
   document.getElementById('pos').textContent = `${idx + 1} / ${deck.slides.length}`;
   if (!offline && !preview && !template) history.replaceState(null, '', '?' + new URLSearchParams({ ...(study ? { study } : { project }), slide: idx + 1 }));
 }
@@ -422,6 +431,20 @@ addEventListener('keydown', (e) => {
     window.parent.postMessage('zuvo:exit-show',location.origin);
     return;
   }
+  if(!e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && !e.target.closest?.('input,select,textarea,[contenteditable]')){
+    const key=e.key.length===1?e.key.toUpperCase():e.key;
+    const links=deck?.slides[idx]?.elements.filter(el=>el.link?.key) || [];
+    const shortcut=links.find(el=>el.link.key===key);
+    if(shortcut || links.length && ['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' ','Enter','PageDown','PageUp'].includes(key)){
+      e.preventDefault();
+      if(shortcut && !e.repeat){
+        const node=stage.querySelector('.zp-stage:not([inert])');
+        const el=node && animationNode(node,shortcut.id,{});
+        if(el && !el.closest('[inert]') && !el.classList.contains('zm-wait'))el.click();
+      }
+      return;
+    }
+  }
   if (library) {
     if (['Escape', 'ArrowLeft', 'ArrowRight', ' ', 'f', 'F'].includes(e.key)) {
       window.parent.postMessage({ action:'library-key', key:e.key }, location.origin);
@@ -438,7 +461,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && project) location.href = `/?project=${encodeURIComponent(project)}`;
 });
 // 动作 → 超链接到幻灯片: a linked element jumps (with the target's transition); anything else advances
-document.head.insertAdjacentHTML('beforeend', '<style>[data-link]{cursor:pointer}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>[data-link]{cursor:pointer} [data-shortcut]{transition:filter .16s ease} [data-shortcut]:hover {filter:brightness(1.3) drop-shadow(0 0 10px #fac96866)} [data-shortcut]:active{filter:brightness(1.6)}</style>');
 stage.addEventListener('click', (e) => {
   if (e.target.tagName==='VIDEO' && deck.slides[idx]?.elements.find(el=>el.id===e.target.parentElement.dataset.id)?.clickToggle) {
     e.target.paused ? e.target.play().catch(()=>{}) : e.target.pause(); return;

@@ -31,6 +31,7 @@ export async function startPilot({root,port=0,...limits}){
       try{return reply(await store.authenticate(data,p==='/v1/register'));}
       finally{authenticating--;}
     }
+    if(method==='GET'&&p==='/v1/capabilities')return reply({templateBytes:MAX_BYTES,coverBytes:COVER_BYTES,scenario:true,shortcut:true});
     const token=/^Bearer ([a-f0-9]{64})$/.exec(h.authorization||'')?.[1]||'';
     const me=()=>store.actor(token);
     const actor=me(),id=actor.id;
@@ -51,7 +52,7 @@ export async function startPilot({root,port=0,...limits}){
     const [,work,action]=match;
     if(method==='POST'&&!action){
       limit(id,'submit',8);
-      requireHub(uploads<2,429,'上传繁忙，请稍后再试');
+      requireHub(uploads<1,429,'上传繁忙，请稍后再试');
       uploads++;
       try{
         const bytes=await bodyBytes(req,MAX_BYTES+COVER_BYTES);
@@ -84,16 +85,19 @@ export async function startPilot({root,port=0,...limits}){
     }
     requireHub(false,405);
   }
-  const server=http.createServer({requestTimeout:180000,headersTimeout:12000,maxHeaderSize:8192},(req,res)=>{
+  const server=http.createServer({requestTimeout:360000,headersTimeout:12000,maxHeaderSize:8192},(req,res)=>{
     res.setHeader('cache-control','no-store');
     res.setHeader('x-content-type-options','nosniff');
     res.setHeader('content-security-policy',"default-src 'none'");
     handle(req,res).catch(err=>{
       if(res.headersSent)return res.destroy();
+      const incompatible=['INVALID_OP','VALIDATION_FAILED','INVALID_DECK'].includes(err.code);
       const invalid=err.code==='INVALID'||err instanceof SyntaxError;
-      const status=err.http||(invalid?400:500);
+      const status=err.http||(incompatible?422:invalid?400:500);
+      const reason=incompatible?'模板使用了社区暂不支持的对象或动画，请检查社区和桌面版本。':invalid?'请求或模板未通过校验':'社区内部错误';
+      if(status===500)console.error('Design Hub request failed',req.method,err.code||err.name);
       res.writeHead(status,{'content-type':'application/json;charset=utf-8'});
-      res.end(JSON.stringify({error:err.http?err.message:invalid?'请求或模板未通过校验':'社区内部错误'}));
+      res.end(JSON.stringify({error:err.http?err.message:reason}));
     });
   });
   server.maxConnections=48;

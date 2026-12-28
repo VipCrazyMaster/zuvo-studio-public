@@ -449,3 +449,11 @@
 .hb-editable-copy:hover{outline:3px solid #f3bd68;outline-offset:3px}
 .hb-field:focus-within{background:#f6c47708}
 .hb-field:focus-within .hb-pair b{color:#f6c477}
+.hub .hb-reader-head .hb-btn.hb-remove{color:#f4a391}
+.hub .hb-remove:hover{background:#582d28}
+.hb-confirm-remove{margin:auto;color:#faf8f4;background:#222329;border:1px solid #424348;border-radius:16px;max-width:min(405px,92vw);padding:24px;overflow-wrap:anywhere;box-shadow:0 24px 70px #0008}
+.hb-confirm-remove::backdrop{background:#07080bc4}
+.hub .hb-confirm-remove p{line-height:1.7;margin:14px 0 24px;color:#c4c4cd}
+.hb-confirm-remove .hb-bar{justify-content:flex-end}
+.hub .hb-btn.hb-destructive{color:white;background:#bf493a;border-color:transparent}
+.hub .hb-btn.hb-destructive:hover{background:#a93427}

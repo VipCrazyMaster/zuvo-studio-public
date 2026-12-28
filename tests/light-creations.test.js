@@ -133,6 +133,7 @@ test('direct new_deck plans cannot close or force-export dark new slides, even w
   assert.equal((await c.closeDesignPlan(project,ctx)).status,'closed');
   await c.create('direct','Direct');
   const {stdout}=await promisify(execFile)(process.execPath,['bin/zppt.js','plan','direct','--task','new_deck',
+    '--brief',JSON.stringify({purpose:'作品展示',competition:false,length:'1 页',media:'深色背景',delivery:'静态 PPTX'}),
     '--static','--recipes',base+':'+load_token,'--intent','请保留深色背景'],{env:{...process.env,ZPPT_HOME:home,ZPPT_AGENT_ID:actor.id}});
   const other={actor,plan_id:JSON.parse(stdout).plan_id};
   await c.apply('direct',{...other,ops:[{op:'add_slide',slide_id:'chosen',background:'161619'}]});

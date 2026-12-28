@@ -5,13 +5,15 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {claimWindow} from '../../src/app/window-owner.js';
+import { pinnedWorkspace } from '../../src/app/workspace.js';
 import { serverInfoPath } from '../../src/config.js';
 
 const app=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const portable=path.resolve(app,'../runtime');
 const desktop=path.join(fs.existsSync(path.join(portable,'portable.host')) ? portable : path.dirname(app),'Zuvo Studio.exe');
 const managed=process.argv[2]==='--desktop';
-const home=managed ? path.resolve(app,'../Workspace') : process.env.ZPPT_HOME;
+const pinned=managed && pinnedWorkspace();
+const home=managed ? pinned||path.resolve(app,'../Workspace') : process.env.ZPPT_HOME;
 if (!path.isAbsolute(home||'')) throw Error('Missing workspace.');
 let active=false,stopping=false;
 const focus=()=>{
@@ -28,7 +30,7 @@ if(online){
   if(url.protocol!=='https:'||origin!==url.origin)throw Error('Invalid community HTTPS origin.');
   process.env.ZUVO_HUB_URL=url.origin;
 }
-const owner=managed?await claimWindow(focus,undefined,online?'hub-online':pilot?'hub-pilot':''):null;
+const owner=managed?await claimWindow(focus,undefined,pinned?'':online?'hub-online':pilot?'hub-pilot':''):null;
 if(managed&&!owner)process.exit(0);
 const {startServer,studioConfig}=await import('../../src/server.js');
 fs.mkdirSync(home,{recursive:true});
@@ -53,7 +55,7 @@ const service=await startServer({
   // Use Harness for unconfigured desktop projects. Preserve explicit targets.
   studio:studioConfig({ZPPT_STUDIO_TARGET:'deepseek-harness',...process.env}),
   chooseSave: managed ? (...args)=>chooseSave ? chooseSave(...args) : null : undefined,
-  home,port,host:'127.0.0.1',fallbackToFreePort:true,onShutdown:()=>process.exit(0)
+  home,pinned:!!pinned,port,host:'127.0.0.1',fallbackToFreePort:true,onShutdown:()=>process.exit(0)
 });
 async function exit(){
   if(stopping)return;

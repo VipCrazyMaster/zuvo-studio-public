@@ -42,15 +42,17 @@
 
 ## 下载与安装
 
-第一次在 Windows 上使用，推荐 **[下载安装版](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.4/Zuvo-Studio-1.3.4-Setup-x64.exe)**。想把项目和软件放在同一个文件夹，选便携版。习惯在浏览器里编辑，选 Lite 版。
+[1.3.5 更新说明](docs/releases/v1.3.5.md) · 支持导入静态 HTML、按文稿名称导出、搜索和收藏项目。设计库新增 8 项技法。
 
-| [v1.3.4](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/tag/v1.3.4) | 运行环境 | 如何启动 |
+第一次在 Windows 上使用，推荐 **[下载安装版](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Setup-x64.exe)**。想把项目和软件放在同一个文件夹，选便携版。习惯在浏览器里编辑，选 Lite 版。
+
+| [v1.3.5](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/tag/v1.3.5) | 运行环境 | 如何启动 |
 | --- | --- | --- |
-| [Windows 安装版 · EXE](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.4/Zuvo-Studio-1.3.4-Setup-x64.exe) | Windows 10 / 11 x64，内置 Node.js | 安装后从开始菜单打开 Zuvo Studio |
-| [Windows 便携版 · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.4/Zuvo-Studio-1.3.4-Windows-x64.zip) | 同安装版，工作区随目录保存 | 完整解压，双击 `Start Zuvo Studio.cmd` |
-| [Lite 浏览器版 · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.4/Zuvo-Studio-1.3.4-Lite.zip) | Node.js 20+ 和现代浏览器 | 完整解压，在 Windows 上双击 `Start Zuvo.cmd` |
+| [Windows 安装版 · EXE](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Setup-x64.exe) | Windows 10 / 11 x64，内置 Node.js | 安装后从开始菜单打开 Zuvo Studio |
+| [Windows 便携版 · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Windows-x64.zip) | 同安装版，工作区随目录保存 | 完整解压，双击 `Start Zuvo Studio.cmd` |
+| [Lite 浏览器版 · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Lite.zip) | Node.js 20+ 和现代浏览器 | 完整解压，在 Windows 上双击 `Start Zuvo.cmd` |
 
-桌面版需要 .NET Framework 4.8 和 WebView2。Windows 程序尚未签名，请用 [SHA256SUMS.txt](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.4/SHA256SUMS.txt) 核对下载文件。升级前请退出 Studio，备份 `Workspace`，再按[迁移说明](desktop/windows/README.md#upgrade-checks)操作。
+桌面版需要 .NET Framework 4.8 和 WebView2。Windows 程序尚未签名，请用 [SHA256SUMS.txt](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/SHA256SUMS.txt) 核对下载文件。升级前请退出 Studio，备份 `Workspace`，再按[迁移说明](desktop/windows/README.md#upgrade-checks)操作。
 
 [全部版本与更新记录](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases) · [从源码启动](#开发与集成)
 
@@ -72,7 +74,7 @@
 | **与 AI 协作** | 从主题、附件或现有页面开始，实时查看选图和排版。选中一个对象或一组对象，指定要改的范围。 |
 | **精修画布** | 直接修改文字、形状、表格和图片。锁定已定稿的元素，查看某一步影响了哪些对象，再决定是否撤销。 |
 | **复用设计** | 设计库内置 81 组版式和 76 个独立组件。可以插入整页，也可以只取一组图文。[设计社区](docs/design-hub/README.md)支持把自己的文稿做成可替换内容的模板。 |
-| **编排动画** | 从 57 项动画技法、60 个示例作品中找灵感。在时间线上调整顺序、延迟和触发对象，预览页面转场与点击导航。 |
+| **编排动画** | 从 65 项技法、68 个示例作品中找灵感。在时间线上调整顺序、延迟和触发对象，预览页面转场与点击导航。 |
 | **制作图表** | 粘贴 Excel 数据或导入 XLSX、CSV、TSV。12 种图表搭配 5 套主题，双击即可修改数据，全稿可统一换主题。 |
 
 ### 同一组数据，两种讲法

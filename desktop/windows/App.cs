@@ -14,7 +14,7 @@ using System.Security.Cryptography;
 
 [assembly: System.Reflection.AssemblyTitle("Zuvo Studio")]
 [assembly: System.Reflection.AssemblyProduct("Zuvo Studio")]
-[assembly: System.Reflection.AssemblyVersion("1.3.4.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.5.0")]
 
 class Studio : Form {
     // Portable packages put the WebView host in runtime/ and expose the
@@ -26,8 +26,8 @@ class Studio : Form {
     static readonly bool HubPilot = File.Exists(Path.Combine(HostFolder,"portable.host")) &&
                                     File.Exists(Path.Combine(HostFolder,"hub-pilot.host"));
     static readonly bool HubOnline = HubPilot && File.Exists(Path.Combine(HostFolder,"hub-origin.txt"));
-    static readonly string HubTitle = HubOnline?" · 设计社区云端内测":HubPilot?" · Design Hub 内测":"";
-    static readonly string Home = Path.Combine(Root, "Workspace");
+    static readonly string HubTitle = HubOnline?" · 1.3.5 · 设计社区云端内测":HubPilot?" · Design Hub 内测":"";
+    static string Home = Path.Combine(Root, "Workspace");
     static readonly bool Chinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
     static string Tr(string cn,string en) { return Chinese ? cn : en; }
     static Process service;
@@ -85,7 +85,7 @@ class Studio : Form {
             if(!File.Exists(uninstaller)||!File.Exists(Path.Combine(App,"desktop","windows","host.mjs")))return 24;
             using(var record=hive.CreateSubKey(InstallKey)) {
                 record.SetValue("DisplayName","Zuvo Studio");
-                record.SetValue("DisplayVersion","1.3.4");
+                record.SetValue("DisplayVersion","1.3.5");
                 record.SetValue("InstallLocation",here);
                 record.SetValue("DisplayIcon",Application.ExecutablePath);
                 record.SetValue("Publisher","Zuvo Studio");
@@ -128,6 +128,9 @@ class Studio : Form {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         hosted=args.Length==1&&args[0]=="--workspace-service";
+        var selected=Environment.GetEnvironmentVariable("ZPPT_HOME");
+        if(hosted && !String.IsNullOrWhiteSpace(selected) && Path.IsPathRooted(selected))
+            Home=Path.GetFullPath(selected);
         bool first;
         using(var gate=new Mutex(true, HubOnline ? @"Local\Zuvo.Studio.HubOnline.1" : HubPilot ? @"Local\Zuvo.Studio.HubPilot.1" : @"Local\Zuvo.Studio.Desktop.1", out first)){
           if(!first) {
@@ -342,6 +345,10 @@ class Studio : Form {
              CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;
         };
         web.WebMessageReceived+=(s,e)=>{
+            if(!presentation&&Local(e.Source)&&e.WebMessageAsJson=="\"open-latest-release\""){
+                try{Process.Start(new ProcessStartInfo("https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/latest"){UseShellExecute=true});}
+                catch(Exception ex){MessageBox.Show(ex.Message,"Zuvo Studio");}
+            }
             if(Local(e.Source)&&e.WebMessageAsJson=="\"close-presentation\""&&presentation)Close();
         };
         string preferred="";

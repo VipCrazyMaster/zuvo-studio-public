@@ -41,6 +41,9 @@ export const footageRules = [
 ];
 
 export const interactionRules = [
+  ['让封面引出第一步','Lead into the first action',
+    '先选最能说明处境的瞬间，再设计观众想做的动作。例如呼救场景用手按耳机的近景和一句短呼叫，让人想接听。自由选关可以借用调频旋钮。按新题材重新选择物件、字形与动作。',
+    'Pick a moment that invites an action. A hand on an earpiece and a short distress call invite the audience to answer. A tuning dial could open level selection. Choose a different object, gesture and type treatment for each new subject.'],
   ['先决定观众能改变什么','Start with a decision',
     '给观众明确的操作和立即可见的反馈。跳转要能返回。试算可让单价、销量和单位成本联动利润与增长率，突出变化的结果，收起无关小字。',
     'Design an action with visible feedback. Give links a return path. A simulation can connect price, units and unit cost to profit and growth. Highlight changes and remove unrelated small print.'],
@@ -50,6 +53,9 @@ export const interactionRules = [
   ['让动作说明去向','Make navigation visible',
     '例如海运试算可用全屏实拍、立体标题和异形渐变按钮。点击后文字逐字飞离再换页。拖动时留在当前页，重置时回到初值。只在互动有助于理解时加控件。',
     'A shipping scenario might pair footage with dimensional lettering and a gradient button. Let letters depart before changing slides. Keep dragging on the current slide. Restore defaults on reset. Add controls only where they help explain the subject.'],
+  ['先看画面，再试入口','Review the picture and try the controls',
+    '缩小看主图和题字，比较有无前景的版本。让视线或光点沿真实轮廓走，保护字形和热区。分别在入场中和停留后试点，逐项核对快捷键、返回和重玩。只改美术时保留原跳转。',
+    'Check the subject and title at thumbnail size, with and without the foreground. Follow a real contour, keeping lettering and targets clear. Test early and settled clicks, shortcuts, return and replay. Preserve existing routes on a visual edit.'],
   ['边制作边核对','Test during authoring',
     '制作时生成交互包，检查初值、拖动中、两端、零基期、负利润、重置、跳转和返回。对照 HTML 与 PowerPoint 配套放映器的数值、动作和可点击范围。普通 PPTX 仅保留试算初态与原生链接，拖动请用交互包。',
     'Build the interactive package while authoring. Test initial values, drag, limits, zero baseline, losses, reset and navigation both ways. Compare values, motion and hit areas in HTML and the companion PowerPoint player. Standard PPTX keeps the initial values and native links. Use the package for dragging.']

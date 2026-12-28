@@ -61,15 +61,22 @@ export function navigationEditor() {
     <label>跳转目标<select name="target">${view().slides.map((s,i)=>s===slide?'':`<option value="${esc(s.id)}">第 ${i+1} 页　${esc(s.title)}</option>`).join('')}</select></label>
     <label>点击对象<select name="kind">${canBind?'<option value="bind">为选中对象添加链接</option>':''}<option value="new">插入跳转按钮</option></select></label>
     <label>按钮文字<input required maxlength="14" name="caption" value="查看详情"></label>
+    <label>放映快捷键<select name="key"><option value="">无</option>${['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','A','B','1','2','3','4','5','6','7','8','9'].map((k,i)=>'<option value="'+k+'">'+(['↑','↓','←','→'][i]||k)+'</option>').join('')}</select></label>
+    <p>Studio 和离线网页可按键跳转，PowerPoint 请点击画面按钮。</p>
     <div class="sheet-acts"><button class="btn" type="button" data-close>取消</button><button class="btn primary">保存跳转</button></div></form>`);
   const form=$('form',host),f=form.elements;
   f.kind.onchange=()=>{f.caption.disabled=f.caption.parentElement.hidden=f.kind.value==='bind'};
+  if(canBind && existing.link){f.target.value=existing.link.slide;f.key.value=existing.link.key||'';}
   f.kind.onchange();
   form.onsubmit=e=>{
     e.preventDefault();
     const bind=f.kind.value==='bind',link={slide:f.target.value},id=bind?existing.id:uid('jump');
     if(!ready(id,session,slide.id,bind?existing:null)||!view().slides.some(s=>s.id===link.slide))return;
     if(!bind&&!f.caption.value.trim())return toast('请填写按钮文字。');
+    if(f.key.value){
+      if(curSlide().elements.some(el=>el.id!==id && el.link?.key===f.key.value))return toast('这一页已使用该按键。');
+      link.key=f.key.value;
+    }
     session.commit([bind?{op:'update_element',element_id:id,props:{link}}:
       {op:'add_element',slide_id:slide.id,element:{id,type:'shape',shape:'roundRect',radius:12,role:'interactiveNav',
         text:f.caption.value.trim(),x:936,y:595,w:272,h:76,fontSize:25,color:'083848',fill:'FFCE34',align:'center',

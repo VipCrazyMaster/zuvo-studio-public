@@ -143,3 +143,35 @@ The example title artwork in `studio/rice-lettering.js` uses the bundled [Ma Sha
 ## Windows desktop distribution
 
 The Windows x64 setup includes Node.js 24.18.0 with its license and bundled notices in `LICENSE-Node.txt`. Project dependencies retain their license files. The desktop client includes the Microsoft.Web.WebView2 1.0.4370.26 WinForms, Core and loader binaries under the terms in `LICENSE-WebView2.txt` and `NOTICE-WebView2.txt`. It uses the system WebView2 Runtime. NSIS builds the installer and its license is included in `LICENSE-NSIS.txt`. DeepSeek Harness and Codex are separate local applications and are not redistributed.
+
+## Image studies for the presentation library
+
+The image studies use cropped and resized photographs and museum images. Original works retain their own terms.
+
+- `m-cf58e2469fbaa8.jpg` — [nana liu](https://www.pexels.com/photo/serene-view-of-leifeng-pagoda-and-west-lake-hangzhou-34432353/), [Pexels License](https://www.pexels.com/license/).
+- `m-77e5fbdbf91c7f.jpg` — [Rain Lü](https://www.pexels.com/photo/west-lake-and-leifeng-pagoda-in-china-18236956/), [Pexels License](https://www.pexels.com/license/).
+- `m-487710bf464df7.jpg` — [nana liu](https://www.pexels.com/photo/scenic-view-of-west-lake-waterfront-in-hangzhou-34432214/), [Pexels License](https://www.pexels.com/license/).
+- `m-b8948f3b06ddf8.jpg` — [Ninh Tien Dat](https://www.pexels.com/photo/traditional-boat-on-west-lake-in-hangzhou-china-29126487/), [Pexels License](https://www.pexels.com/license/).
+- `m-7dfcf2df11994a.jpg` — [Anthony Tuttle](https://www.pexels.com/photo/sculptures-in-west-lake-hangzhou-china-7429036/), [Pexels License](https://www.pexels.com/license/).
+- `m-202de3fe745129.jpg` — [Leon Huang](https://www.pexels.com/photo/leifeng-pagoda-in-china-7532194/), [Pexels License](https://www.pexels.com/license/).
+- `m-6f96154e99ad13.jpg` — [Mikael Blomkvist](https://www.pexels.com/photo/man-in-blue-polo-shirt-and-yellow-hard-hat-smiling-8961155/), [Pexels License](https://www.pexels.com/license/).
+- `m-4706b06f023be3.jpg` — [Sergey Sergeev](https://www.pexels.com/photo/male-engineer-wearing-protective-gear-at-work-32845660/), [Pexels License](https://www.pexels.com/license/).
+- `m-13d1c5e1029ff0.jpg` — [NASA](https://commons.wikimedia.org/wiki/File:NASA_Earthrise_AS08-14-2383_Apollo_8,_1968-12-24,_from_print.jpg), Public domain.
+- `m-c656174f65a816.jpg` — [NPS/Jeremy M. White](https://commons.wikimedia.org/wiki/File:Milky_Way_Over_Grand_Canyon_National_Park_%2826699128610%29.jpg), Public domain.
+- `m-3ee0480e2a2d10.jpg` — [Richard L](https://www.pexels.com/photo/serene-west-lake-with-traditional-pavilion-31233934/), [Pexels License](https://www.pexels.com/license/).
+- `m-76c95f218be1b5.jpg` — [David Menke](https://commons.wikimedia.org/wiki/File:Moonrise_over_snow_covered_mountains.jpg), Public domain.
+- `m-7ba023c9e1b00f.jpg` — [Ansel Lee](https://www.pexels.com/photo/lanterns-on-west-lake-at-sunset-17702096/), [Pexels License](https://www.pexels.com/license/).
+- `m-f0fcfbe18948a8.jpg` — [Shenandoah National Park from Virginia](https://commons.wikimedia.org/wiki/File:2017_Night_Sky_Festival_%2836065787744%29.jpg), Public domain.
+- `m-5c89e22e15bec8.jpg` — [NPS/Jeremy M. White](https://commons.wikimedia.org/wiki/File:Milky_Way_Over_Rocky_Mountain_National_Park_%2826367177284%29.jpg), Public domain.
+- `m-d9b43c2390d68c.jpg` — [Cencial _](https://www.pexels.com/photo/boat-dock-and-pagoda-at-west-lake-hangzhou-38733787/), [Pexels License](https://www.pexels.com/license/).
+- `m-46af981c89cd51.jpg` — [BLM Oregon &amp; Washington](https://commons.wikimedia.org/wiki/File:Milky_Way_rises_over_Cascade-Siskiyou_National_Monument_%2853303524298%29.jpg), Public domain.
+- `m-d56e64cbbbbc6d.jpg` — [CanyonlandsNPS](https://commons.wikimedia.org/wiki/File:Buck_Canyon_Milky_Way_%2851395812634%29.jpg), Public domain.
+- `m-53157284beb9aa.jpg` — [Acres of Film](https://www.pexels.com/photo/autumn-view-of-leifeng-pagoda-at-west-lake-hangzhou-30629864/), [Pexels License](https://www.pexels.com/license/).
+- `m-8f784997f10744.jpg` — [Antoni Shkraba](https://www.pexels.com/photo/a-man-wearing-safety-helmet-using-power-tool-4981798/), [Pexels License](https://www.pexels.com/license/).
+- `m-b512f70d1b935a.jpg` — [Mikael Blomkvist](https://www.pexels.com/photo/a-man-in-blue-shirt-wearing-a-yellow-hard-hat-8960996/), [Pexels License](https://www.pexels.com/license/).
+- `m-6a7f157329f505.jpg` — [Ermell](https://commons.wikimedia.org/wiki/File:Shanghai_skyline_waterfront_pudong_5166168_69_70.jpg), CC0.
+- `m-21481abba567a0.jpg` — [NASA Johnson Space Center](https://commons.wikimedia.org/wiki/File:Circular_arcs_of_star_trails_viewed_from_International_Space_Station_%28iss073e0427643%29.jpg), Public domain.
+- `m-9eb9135c293b23.jpg` — [CanyonlandsNPS](https://commons.wikimedia.org/wiki/File:Tents_with_the_Milky_Way_%2821522072870%29.jpg), Public domain.
+- `m-bd400dff8c9142.jpg` — [Acres of Film](https://www.pexels.com/photo/traditional-boat-on-hangzhou-s-west-lake-30629867/), [Pexels License](https://www.pexels.com/license/).
+- `m-093119980449d3.jpg` — [Vincent van Gogh](https://www.metmuseum.org/art/collection/search/436532), Public domain • The Met.
+- `m-f1134463d8e02a.jpg` — [Klub Boks](https://www.pexels.com/photo/woman-in-a-traditional-chinese-opera-costume-10588382/), [Pexels License](https://www.pexels.com/license/).

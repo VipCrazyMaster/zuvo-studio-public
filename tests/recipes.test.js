@@ -160,8 +160,8 @@ test('recipe library: every file parses, ids are unique, INDEX.md is in sync, so
   const lib = new RecipeLibrary(DEFAULT_RECIPE_DIR);
   assert.ok(lib.has(BASE), 'the fallback recipe exists');
   const inv = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'docs/learning/ppt-tutorials/inventory.json'), 'utf8'));
-  assert.equal(inv.count, 42);
-  assert.equal(inv.items.at(-1).id, 'T042');
+  assert.equal(inv.count, 50);
+  assert.equal(inv.items.at(-1).id, 'T050');
   assert.ok(lib.has('motion.ocean-video-finale'));
   assert.equal(inv.items.length, inv.count);
   const known = new Set(inv.items.map((x) => x.id));

@@ -345,13 +345,14 @@ export function pack(t){
   check(bytes.length<=MAX_BYTES,TEMPLATE_TOO_LARGE);
   return bytes;
 }
-export function unpack(bytes){
+export function unpack(bytes,{requireV2=false}={}){
   check(!Buffer.isBuffer(bytes)||bytes.length<=MAX_BYTES,TEMPLATE_TOO_LARGE);
   check(Buffer.isBuffer(bytes)&&bytes[0]===123,'请选择有效的 .ztemplate 文件');
   try{
     const obj=JSON.parse(bytes.toString('utf8'));
     keys(obj,['template','sha256']);
     const t=obj.template;
+    if(requireV2)check(t?.version===2,'请先在 Studio 升级模板');
     check(digest(t)===obj.sha256,'模板指纹不匹配');
     if(t.version===1&&t.fields&&!t.variables){t.variables=t.fields;delete t.fields;t.version=2;}
     validateTemplate(t);

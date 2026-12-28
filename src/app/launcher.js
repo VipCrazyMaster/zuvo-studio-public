@@ -20,6 +20,33 @@ export const SERVER_JS = path.join(REPO, 'src', 'server.js');
 const DEPS = ['@modelcontextprotocol/sdk', 'jszip', 'pptxgenjs', 'zod'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Double-clickable entry-point wrappers differ by OS. Windows ships .bat/.cmd
+// files in the repo root; macOS ships .command files (see scripts/macos/).
+// Linux/other keeps the Windows file name in messages (dev-only); the underlying
+// `node src/app/cli.js ...` commands work everywhere.
+const SCRIPT_FILES = {
+  win32: { install: 'Install-Zuoyi-PPT.bat', start: 'Start-Zuoyi-PPT.bat', stop: 'Stop-Zuoyi-PPT.bat' },
+  darwin: { install: 'Install-Zuoyi-PPT.command', start: 'Start-Zuoyi-PPT.command', stop: 'Stop-Zuoyi-PPT.command' },
+};
+export function scriptName(kind) {
+  const table = SCRIPT_FILES[process.platform] || SCRIPT_FILES.win32;
+  return table[kind] || SCRIPT_FILES.win32[kind];
+}
+
+// Local command to find the process holding a TCP port (troubleshooting hint).
+export function portHint(port) {
+  if (process.platform === 'darwin') return `lsof -nP -iTCP:${port} -sTCP:LISTEN`;
+  if (process.platform !== 'win32') return `ss -ltnp 'sport = :${port}'`;
+  return `netstat -ano | findstr :${port}`;
+}
+
+// Full "how to investigate a busy port" tail for the launcher's own messages.
+export function portBusyTail(port) {
+  if (process.platform === 'darwin') return `排查：在“终端”运行 ${portHint(port)}`;
+  if (process.platform !== 'win32') return `排查：在终端运行 ${portHint(port)}`;
+  return `排查：在命令提示符运行 ${portHint(port)}`;
+}
+
 export function paths(home = defaultHome()) {
   const state = path.join(home, '.zppt');
   return { home, projects: path.join(home, 'projects'), state, logs: path.join(state, 'logs'), info: serverInfoPath(home), install: path.join(state, 'install.json') };
@@ -149,23 +176,23 @@ export async function start({ home = defaultHome(), port = Number(process.env.ZP
   const url = studioUrl(port);
   const deps = depsStatus(home);
   if (!deps.ok) {
-    note(deps.missing.length ? `还没有安装依赖（缺少 ${deps.missing.join('、')}）。请先双击 Install-Zuoyi-PPT.bat。` : 'package-lock.json 已更新，依赖需要重新安装。请先停止服务，再双击 Install-Zuoyi-PPT.bat。');
+    note(deps.missing.length ? `还没有安装依赖（缺少 ${deps.missing.join('、')}）。请先双击 ${scriptName('install')}。` : `package-lock.json 已更新，依赖需要重新安装。请先停止服务，再双击 ${scriptName('install')}。`);
     return { ok: false, code: 'DEPS_MISSING', messages: msgs };
   }
   const before = await probe(port, home);
   if (before.state === 'ours') {
     note(`zuoyi-ppt 已经在运行（pid ${before.health.pid}），直接打开 Studio：${url}`);
-    if (before.legacy) note('正在运行的是更新前的版本。想用新版本：先双击 Stop-Zuoyi-PPT.bat，再双击 Start-Zuoyi-PPT.bat。');
+    if (before.legacy) note(`正在运行的是更新前的版本。想用新版本：先双击 ${scriptName('stop')}，再双击 ${scriptName('start')}。`);
     if (browser) openBrowser(url);
     return { ok: true, reused: true, url, pid: before.health.pid, messages: msgs };
   }
   if (before.state === 'other-zppt') {
-    note(`端口 ${port} 上运行的是另一份 zuoyi-ppt（不是 ${home} 这一份）${before.health?.pid ? `，pid ${before.health.pid}` : ''}。没有启动第二份，也没有停止它。请先关掉那一份，或在那一份的目录里双击 Stop-Zuoyi-PPT.bat。`);
+    note(`端口 ${port} 上运行的是另一份 zuoyi-ppt（不是 ${home} 这一份）${before.health?.pid ? `，pid ${before.health.pid}` : ''}。没有启动第二份，也没有停止它。请先关掉那一份，或在那一份的目录里双击 ${scriptName('stop')}。`);
     return { ok: false, code: 'OTHER_ZPPT', messages: msgs };
   }
   if (before.state === 'occupied') {
     const owner = portOwner(port);
-    note(`端口 ${port} 被其他程序占用${owner ? `（${owner.name || '未知程序'}，pid ${owner.pid}）` : ''}${before.error ? `：${before.error}` : ''}。zuoyi-ppt 没有启动，也没有动那个程序。请关闭占用端口的程序后再试；排查：在命令提示符运行 netstat -ano | findstr :${port}`);
+    note(`端口 ${port} 被其他程序占用${owner ? `（${owner.name || '未知程序'}，pid ${owner.pid}）` : ''}${before.error ? `：${before.error}` : ''}。zuoyi-ppt 没有启动，也没有动那个程序。请关闭占用端口的程序后再试；${portBusyTail(port)}`);
     return { ok: false, code: 'PORT_IN_USE', messages: msgs };
   }
   clearStalePid(home, note);

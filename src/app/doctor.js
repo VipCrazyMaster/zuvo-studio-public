@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { defaultHome } from '../config.js';
-import { REPO, probe, depsStatus, checkWritable, paths, platformInfo } from './launcher.js';
+import { REPO, probe, depsStatus, checkWritable, paths, platformInfo, scriptName, portHint } from './launcher.js';
 import * as codexCfg from './codex-config.js';
 import { TARGETS, inspect, shippedVersion } from './skill.js';
 import { schemeRegistered } from './codex-wake.js';
@@ -42,7 +42,12 @@ export async function doctor({ home = defaultHome(), port = null, agentId = 'cod
 
   const pi = platformInfo();
   if (pi.platform === 'win32') add('PASS', 'Windows', `${pi.version || ''} ${pi.release} ${pi.arch}`.trim());
-  else add('WARN', '操作系统', `${pi.platform} ${pi.release}：不是 Windows（开发环境可以忽略）`);
+  else if (pi.platform === 'darwin') {
+    const archLabel = pi.arch === 'arm64' ? 'Apple Silicon' : pi.arch === 'x64' ? 'Intel' : pi.arch;
+    const macVer = run('sw_vers', ['-productVersion']) || pi.release;
+    add('PASS', 'macOS', `${macVer} · ${archLabel}（内核 Darwin ${pi.release}）；双击 ${scriptName('start')} 或打开 Zuvo Studio.app 启动`);
+  }
+  else add('WARN', '操作系统', `${pi.platform} ${pi.release}：不是 Windows/macOS（开发环境可以忽略）`);
 
   const major = Number(pi.node.split('.')[0]);
   add(major >= 20 ? 'PASS' : 'FAIL', 'Node.js', `v${pi.node}`, major >= 20 ? '' : '安装 Node.js 20 或更新版本：https://nodejs.org/');
@@ -52,7 +57,7 @@ export async function doctor({ home = defaultHome(), port = null, agentId = 'cod
 
   const deps = depsStatus(home);
   if (deps.ok) add('PASS', '项目依赖', deps.marker ? `按 package-lock.json 安装于 ${deps.marker.at?.slice(0, 10)}` : '已安装');
-  else add('FAIL', '项目依赖', deps.missing.length ? `缺少 ${deps.missing.join('、')}` : 'package-lock.json 已变，依赖需要重装', '双击 Install-Zuoyi-PPT.bat');
+  else add('FAIL', '项目依赖', deps.missing.length ? `缺少 ${deps.missing.join('、')}` : 'package-lock.json 已变，依赖需要重装', `双击 ${scriptName('install')}`);
 
   for (const w of checkWritable(home)) add(w.ok ? 'PASS' : 'FAIL', '目录可写', `${w.dir}${w.ok ? '' : `：${w.error}`}`, w.ok ? '' : '换一个有写权限的目录，或设置 ZPPT_HOME');
 
@@ -65,30 +70,30 @@ export async function doctor({ home = defaultHome(), port = null, agentId = 'cod
       if (r.ok) { agents = (await r.json()).agents; add('PASS', '访问令牌', '.zppt/server.json 与服务一致'); }
       else add('FAIL', '访问令牌', `HTTP ${r.status}`, '停止后重新启动服务（Stop，再 Start）');
     } catch (e) { add('FAIL', '访问令牌', e.message); }
-  } else if (pr.state === 'free') add('WARN', 'zuoyi-ppt 服务', `没有在运行（端口 ${port} 空闲）`, '双击 Start-Zuoyi-PPT.bat');
+  } else if (pr.state === 'free') add('WARN', 'zuoyi-ppt 服务', `没有在运行（端口 ${port} 空闲）`, `双击 ${scriptName('start')}`);
   else if (pr.state === 'other-zppt') add('FAIL', 'zuoyi-ppt 服务', `端口 ${port} 上是另一份 zuoyi-ppt`, '先停止那一份');
-  else add('FAIL', 'zuoyi-ppt 服务', `端口 ${port} 被其他程序占用${pr.error ? `（${pr.error}）` : ''}`, `关闭占用端口的程序；排查：netstat -ano | findstr :${port}`);
+  else add('FAIL', 'zuoyi-ppt 服务', `端口 ${port} 被其他程序占用${pr.error ? `（${pr.error}）` : ''}`, `关闭占用端口的程序；排查：${portHint(port)}`);
 
   // Codex: installed, configured, Skill, actually connected
   const cx = codexPath();
   const cxHome = codexCfg.codexHome();
   if (cx) add('PASS', 'Codex 命令行', cx.split(/\r?\n/)[0]);
   else if (fs.existsSync(cxHome)) add('PASS', 'Codex', `找到配置目录 ${cxHome}（没找到 codex 命令行，用桌面版或 IDE 插件时正常）`);
-  else add('WARN', 'Codex', '没找到 Codex（命令行和配置目录都没有）', '安装并登录 Codex 后再运行 Install-Zuoyi-PPT.bat');
+  else add('WARN', 'Codex', '没找到 Codex（命令行和配置目录都没有）', `安装并登录 Codex 后再运行 ${scriptName('install')}`);
 
   const plan = codexCfg.plan({ repo: REPO, home, skillVersion: skillV });
   if (plan.status === 'same') {
     const nodeOk = !plan.command || plan.command === 'node' || fs.existsSync(plan.command);
-    add(nodeOk ? 'PASS' : 'FAIL', 'Codex MCP 配置', `${plan.file} 中的 zuoyi-ppt 指向这一份代码`, nodeOk ? '' : `配置里的 Node 路径不存在：${plan.command}。重新运行 Install-Zuoyi-PPT.bat`);
-  } else if (plan.status === 'different') add('FAIL', 'Codex MCP 配置', `${plan.file} 中的 zuoyi-ppt ${plan.points_here ? `的 ZPPT_AGENT_ID 是 ${plan.agent_id}，不是 codex` : '指向别的目录'}`, '运行 Install-Zuoyi-PPT.bat，按提示确认替换');
+    add(nodeOk ? 'PASS' : 'FAIL', 'Codex MCP 配置', `${plan.file} 中的 zuoyi-ppt 指向这一份代码`, nodeOk ? '' : `配置里的 Node 路径不存在：${plan.command}。重新运行 ${scriptName('install')}`);
+  } else if (plan.status === 'different') add('FAIL', 'Codex MCP 配置', `${plan.file} 中的 zuoyi-ppt ${plan.points_here ? `的 ZPPT_AGENT_ID 是 ${plan.agent_id}，不是 codex` : '指向别的目录'}`, `运行 ${scriptName('install')}，按提示确认替换`);
   else if (plan.status === 'unsafe') add('WARN', 'Codex MCP 配置', `${plan.file} 里 zuoyi-ppt 的写法无法自动核对：${plan.reasons.join('；')}`, '按 docs/windows/QUICK_START.md 手动核对');
-  else add('WARN', 'Codex MCP 配置', plan.status === 'missing-file' ? `${plan.file} 不存在` : `${plan.file} 里没有 zuoyi-ppt`, '运行 Install-Zuoyi-PPT.bat');
+  else add('WARN', 'Codex MCP 配置', plan.status === 'missing-file' ? `${plan.file} 不存在` : `${plan.file} 里没有 zuoyi-ppt`, `运行 ${scriptName('install')}`);
 
   const sk = inspect(TARGETS.codex());
   if (sk.state === 'zppt' && sk.version === skillV) add('PASS', 'Codex Skill', `${sk.dir} · ${sk.version}`);
-  else if (sk.state === 'zppt') add('WARN', 'Codex Skill', `${sk.dir} 是 ${sk.version}，当前是 ${skillV}`, '运行 Install-Zuoyi-PPT.bat 更新');
+  else if (sk.state === 'zppt') add('WARN', 'Codex Skill', `${sk.dir} 是 ${sk.version}，当前是 ${skillV}`, `运行 ${scriptName('install')} 更新`);
   else if (sk.state === 'foreign') add('WARN', 'Codex Skill', `${sk.dir} 有一份不是 zppt 安装的 Skill`, '确认后用 zppt skill install --target codex --force 替换');
-  else add('WARN', 'Codex Skill', `${sk.dir} 没有安装`, '运行 Install-Zuoyi-PPT.bat');
+  else add('WARN', 'Codex Skill', `${sk.dir} 没有安装`, `运行 ${scriptName('install')}`);
   const legacy = inspect(TARGETS['codex-legacy']());
   // Quick Wake (APP-010): the Studio opens Codex Desktop through its codex:// link.
   if (process.platform === 'win32' || process.platform === 'darwin') {

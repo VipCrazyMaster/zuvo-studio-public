@@ -47,7 +47,7 @@ async function install() {
     const cur = inspect(dest);
     say(`\n-- Codex Skill（zuoyi-ppt ${v}）--`);
     if (cur.state === 'zppt' && cur.version === v) say(`已安装：${dest}`);
-    else if (cur.state === 'foreign') say(`${dest} 已有一份不是本程序安装的 Skill，没有改动。需要替换时运行：node bin\\zppt.js skill install --target codex --force`);
+    else if (cur.state === 'foreign') say(`${dest} 已有一份不是本程序安装的 Skill，没有改动。需要替换时运行：node bin/zppt.js skill install --target codex --force`);
     else if (await ask(rl, cur.state === 'missing' ? `把 Skill 安装到 ${dest}？` : `把 ${dest} 从 ${cur.version} 更新到 ${v}？（旧版会备份到 .zppt\\skill-backups）`, true)) {
       const r = installSkill(dest, { target: 'codex' });
       say(`已安装：${r.installed}${r.previous?.moved_to ? `（旧版备份在 ${r.previous.moved_to}）` : ''}`);
@@ -72,7 +72,7 @@ async function install() {
 
     say('\n-- 检查 --');
     say(formatDoctor(await doctor({ home })));
-    say('\n下一步：\n  1. 双击 Start-Zuoyi-PPT.bat 打开 Studio。\n  2. 重启 Codex（让它读到新的 Skill 和 MCP）。\n  3. 在 Codex 里说：“等待 zuoyi-ppt 项目 <项目名> 的 Studio 任务”。之后在 Studio 选中内容、写要求，点“交给 Codex”。');
+    say('\n下一步：\n  1. 双击 ' + L.scriptName('start') + ' 打开 Studio。\n  2. 重启 Codex（让它读到新的 Skill 和 MCP）。\n  3. 在 Codex 里说：“等待 zuoyi-ppt 项目 <项目名> 的 Studio 任务”。之后在 Studio 选中内容、写要求，点“交给 Codex”。');
     return 0;
   } finally { rl.close(); }
 }

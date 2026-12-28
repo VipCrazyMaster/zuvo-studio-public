@@ -55,7 +55,7 @@ const wrap = (fn) => async (args) => {
     }
     if (isConnectionLoss(e)) {
       reset();
-      return { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: { code: 'SERVER_UNAVAILABLE', message: 'The zuoyi-ppt server is not reachable. Ask the user to start it (double-click Start-Zuoyi-PPT.bat), then call the tool again.', detail: e.info?.message || e.message } }, null, 1) }] };
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: { code: 'SERVER_UNAVAILABLE', message: 'The zuoyi-ppt server is not reachable. Ask the user to start it (double-click ' + (process.platform === 'darwin' ? 'Start-Zuoyi-PPT.command' : 'Start-Zuoyi-PPT.bat') + '), then call the tool again.', detail: e.info?.message || e.message } }, null, 1) }] };
     }
     return { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: e.info || { message: e.message } }, null, 1) }] }; }
 };

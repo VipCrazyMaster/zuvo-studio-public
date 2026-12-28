@@ -42,17 +42,17 @@
 
 ## Download
 
-[Release notes for 1.3.5](docs/releases/v1.3.5.md) · Import static HTML, save exports by title, search or favorite projects, and explore eight new techniques.
+[Release notes for 1.3.6](docs/releases/v1.3.6.md) · Connect WorkBuddy or Doubao CLI, join the cloud Design Hub by invitation, and keep agents connected as you switch decks. This release also improves PPTX import, rendering and template previews.
 
-For a first installation on Windows, choose the **[Windows installer](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Setup-x64.exe)**. Use the portable edition to keep your workspace with the application, or Lite to work in a browser.
+For a first installation on Windows, choose the **[Windows installer](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.6/Zuvo-Studio-1.3.6-Setup-x64.exe)**. Use the portable edition to keep your workspace with the application, or Lite to work in a browser.
 
-| [v1.3.5](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/tag/v1.3.5) | Requirements | Launch |
+| [v1.3.6](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/tag/v1.3.6) | Requirements | Launch |
 | --- | --- | --- |
-| [Windows installer · EXE](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Setup-x64.exe) | Windows 10 or 11 x64. Includes Node.js. | Install and open Zuvo Studio from the Start menu. |
-| [Windows portable · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Windows-x64.zip) | Same desktop requirements. The workspace stays in the extracted folder. | Extract the full archive and run `Start Zuvo Studio.cmd`. |
-| [Lite · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Lite.zip) | Node.js 20+ and a modern browser. | Extract the full archive and run `Start Zuvo.cmd` on Windows. |
+| [Windows installer · EXE](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.6/Zuvo-Studio-1.3.6-Setup-x64.exe) | Windows 10 or 11 x64. Includes Node.js. | Install and open Zuvo Studio from the Start menu. |
+| [Windows portable · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.6/Zuvo-Studio-1.3.6-Windows-x64.zip) | Same desktop requirements. The workspace stays in the extracted folder. | Extract the full archive and run `Start Zuvo Studio.cmd`. |
+| [Lite · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.6/Zuvo-Studio-1.3.6-Lite.zip) | Node.js 20+ and a modern browser. | Extract the full archive and run `Start Zuvo.cmd` on Windows. |
 
-Both desktop editions require .NET Framework 4.8 and WebView2. The Windows binaries are unsigned. Verify the download against [SHA256SUMS.txt](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/SHA256SUMS.txt). Before upgrading, close Studio, back up `Workspace` and follow the [migration guide](desktop/windows/README.md#upgrade-checks).
+Both desktop editions require .NET Framework 4.8 and WebView2. The Windows binaries are unsigned. Verify the download against [SHA256SUMS.txt](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.6/SHA256SUMS.txt). Before upgrading, close Studio, back up `Workspace` and follow the [migration guide](desktop/windows/README.md#upgrade-checks).
 
 [All releases and release notes](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases) · [Run from source](#developers)
 
@@ -118,6 +118,8 @@ You can edit, browse the bundled examples and present locally. To work with AI, 
 | --- | --- | --- |
 | **Codex** | Install the Codex CLI and sign in. | Select **Connect Codex**. The connection check sends one short model request without your slides. |
 | **DeepSeek Harness** | Sign in to the local Harness desktop app. | Select DeepSeek Harness and connect. If the account is unavailable, Studio asks you to sign in. Switching to API billing requires a separate choice. |
+| **WorkBuddy CLI** | Install `codebuddy` or a WorkBuddy edition that includes it. | Connect in Studio and authorize in your browser when prompted. Try a greeting before requesting an edit. |
+| **Doubao CLI** | Install the standalone `doubao` command. | Connect in Studio. Scan the QR code if the CLI needs a new sign-in. |
 | **API key** | Choose a service and model that support Chat Completions tool calls. | Verify the endpoint before entering a key. Test the connection and review proposed changes before applying them. |
 
 **Data and costs.** Studio listens on `127.0.0.1` by default and stores projects, assets and history locally. AI tasks can send relevant content to your selected provider and may incur charges. Only link folders the assistant may read. Keep keys, `.zppt` and private decks out of issue reports. See [assistant connections](desktop/windows/README.md#assistant-connection).

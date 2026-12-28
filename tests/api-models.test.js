@@ -66,6 +66,7 @@ test('API Key UI discovers models, handles changes and only tests a selected mod
   await p.waitFor("document.querySelector('[data-provider=api]')?.offsetWidth");
   await p.clickSel('[data-provider=api]');
   await p.waitFor("document.querySelector('#configApi')?.offsetWidth");
+  assert.ok(await p.eval("document.querySelector('#configApi.cx-primary:enabled')?.offsetWidth>=68"));
   await p.clickSel('#configApi');
   const fill=(field,value)=>p.eval(`(()=>{const f=document.getElementById('${field}'); f.value=${JSON.stringify(value)};f.dispatchEvent(new Event('input'));})()`);
   await fill('apiBase',address+'/v1/');

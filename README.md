@@ -42,17 +42,17 @@
 
 ## 下载与安装
 
-[1.3.5 更新说明](docs/releases/v1.3.5.md) · 支持导入静态 HTML、按文稿名称导出、搜索和收藏项目。设计库新增 8 项技法。
+[1.3.6 更新说明](docs/releases/v1.3.6.md) · 新增 WorkBuddy 和豆包 CLI，设计社区默认连接云端。改进 PPTX 导入、单页渲染、模板预览和跨作品连接。
 
-第一次在 Windows 上使用，推荐 **[下载安装版](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Setup-x64.exe)**。想把项目和软件放在同一个文件夹，选便携版。习惯在浏览器里编辑，选 Lite 版。
+第一次在 Windows 上使用，推荐 **[下载安装版](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.6/Zuvo-Studio-1.3.6-Setup-x64.exe)**。想把项目和软件放在同一个文件夹，选便携版。习惯在浏览器里编辑，选 Lite 版。
 
-| [v1.3.5](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/tag/v1.3.5) | 运行环境 | 如何启动 |
+| [v1.3.6](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/tag/v1.3.6) | 运行环境 | 如何启动 |
 | --- | --- | --- |
-| [Windows 安装版 · EXE](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Setup-x64.exe) | Windows 10 / 11 x64，内置 Node.js | 安装后从开始菜单打开 Zuvo Studio |
-| [Windows 便携版 · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Windows-x64.zip) | 同安装版，工作区随目录保存 | 完整解压，双击 `Start Zuvo Studio.cmd` |
-| [Lite 浏览器版 · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Lite.zip) | Node.js 20+ 和现代浏览器 | 完整解压，在 Windows 上双击 `Start Zuvo.cmd` |
+| [Windows 安装版 · EXE](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.6/Zuvo-Studio-1.3.6-Setup-x64.exe) | Windows 10 / 11 x64，内置 Node.js | 安装后从开始菜单打开 Zuvo Studio |
+| [Windows 便携版 · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.6/Zuvo-Studio-1.3.6-Windows-x64.zip) | 同安装版，工作区随目录保存 | 完整解压，双击 `Start Zuvo Studio.cmd` |
+| [Lite 浏览器版 · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.6/Zuvo-Studio-1.3.6-Lite.zip) | Node.js 20+ 和现代浏览器 | 完整解压，在 Windows 上双击 `Start Zuvo.cmd` |
 
-桌面版需要 .NET Framework 4.8 和 WebView2。Windows 程序尚未签名，请用 [SHA256SUMS.txt](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/SHA256SUMS.txt) 核对下载文件。升级前请退出 Studio，备份 `Workspace`，再按[迁移说明](desktop/windows/README.md#upgrade-checks)操作。
+桌面版需要 .NET Framework 4.8 和 WebView2。Windows 程序尚未签名，请用 [SHA256SUMS.txt](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.6/SHA256SUMS.txt) 核对下载文件。升级前请退出 Studio，备份 `Workspace`，再按[迁移说明](desktop/windows/README.md#upgrade-checks)操作。
 
 [全部版本与更新记录](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases) · [从源码启动](#开发与集成)
 
@@ -112,12 +112,14 @@
 
 ## 接入 AI
 
-手动编辑、浏览内置案例和放映都可以在本机完成。要让 AI 参与制作，在右侧输入框上方选择连接方式。
+手动编辑、浏览内置案例和放映都可以在本机完成。要让 AI 参与制作，在右侧顶部选择助手。
 
 | 方式 | 准备工作 | 连接后 |
 | --- | --- | --- |
 | **Codex** | 安装并登录 Codex CLI | 点「连接 Codex」。连接测试会单独发出一次简短的模型请求，不附带文稿。 |
 | **DeepSeek Harness** | 登录本机 Harness 桌面账号 | 选择 DeepSeek Harness 并连接。账号不可用时会提示登录，不会自动切到密钥计费。 |
+| **WorkBuddy CLI** | 安装 `codebuddy` 或含该命令的 WorkBuddy | 点「连接」，按需在官方页面授权。可以先发「你好」验证回复，再提交改稿要求。 |
+| **豆包 CLI** | 安装独立的 `doubao` 命令 | 点「连接」，未登录时在 Studio 扫码。已有登录可直接核验。 |
 | **API Key** | 提供兼容 Chat Completions 工具调用的服务地址、密钥和模型 | 先核对服务地址，再测试连接。查看模型给出的修改预览，确认后应用。 |
 
 **数据与费用。** Studio 服务默认只监听 `127.0.0.1`。文稿、素材和历史记录保存在本机。交给 AI 的任务会按需向所选服务发送内容，模型请求可能计费。请只关联允许模型读取的文件夹，提交问题时不要附上密钥、`.zppt` 或私人文稿。[连接与数据说明](docs/guide.md#模型与数据)

@@ -110,7 +110,13 @@ test('two browser windows: author through the tutorial, publish sanitized versio
     active=a;await a.click('.hb-item');await a.btn('update');await a.click('[data-k=privacy]');await a.click('[data-k=rights]');await a.btn('confirmPublish');
     await a.p.waitFor("document.querySelector('[data-k=version]')?.value==='2'");
     await a.shot('10-version',350);
-    await a.btn('withdraw');await a.wait('[data-hb=refresh]');
+    await a.btn('withdraw');
+    await a.wait('dialog.studio-question[open]');
+    await a.p.press('Escape');
+    await a.p.waitFor("!document.querySelector('.studio-question') && !!document.querySelector('#sheet.on [data-hb=withdraw]')");
+    await a.btn('withdraw');
+    await a.click('dialog.studio-question[open] button[type=submit]');
+    await a.wait('[data-hb=refresh]');
     active=b;await b.btn('back');await b.btn('refresh');await b.wait('.hb-empty');
     for(const browser of browsers)assert.deepEqual(browser.page.errors,[]);
   }catch(e){
@@ -132,7 +138,9 @@ test('invited Studio trial: create, invite, submit, check cover, approve, like a
   const browser=await launchBrowser({width:1490,height:960});
   if(!browser)return t.skip('Chrome unavailable');
   const home=fs.mkdtempSync(path.join(os.tmpdir(),'zuvo-hub-trial-'));
-  const srv=await startServer({home,port:0,writeInfo:false});
+  const {startPilot}=await import('../src/hub/pilot.js');
+  const pilot=await startPilot({root:path.join(home,'test-service')});
+  const srv=await startServer({home,port:0,writeInfo:false,communityUrl:pilot.url});
   if(proof)fs.mkdirSync(proof,{recursive:true});
   const ui=driver(browser), c=client(srv.info);
   const password=crypto.randomUUID();
@@ -146,17 +154,26 @@ test('invited Studio trial: create, invite, submit, check cover, approve, like a
   try{
     const {id}=await createExample(c);
     await ui.goto(srv,id);
-    await ui.btn('cloud');await ui.wait('[data-k=repeat]');await ui.shot('pilot-01');
-    await auth('审稿人');
+    await ui.btn('cloud');await ui.wait('[data-k=account]');await ui.shot('pilot-01');
+    await auth('审稿人',pilot.ownerCode());
     await ui.btn('admin');await ui.shot('pilot-02');await ui.btn('generate');await ui.wait('[data-k=code]');
     const invite=await ui.js("document.querySelector('[data-k=code]').value");
+    await ui.btn('generate');await ui.wait('[data-k=code]');
+    const other=await ui.js("document.querySelector('[data-k=code]').value");
+    assert.ok(other&&invite&&other!==invite);
     await ui.btn('return');await out();await auth('山野',invite);
+    assert.equal(await ui.js("!!document.querySelector('[data-hb=admin]')"),false);
     await ui.btn('mine');await ui.click('.hb-item');await ui.wait('[data-k=ai]');
+    await ui.wait('[data-hb=confirmPublish]:not(:disabled)');
     await ui.set('ai','no');
-    await ui.click('[data-k=grant]');await ui.shot('pilot-publish');
+    await ui.click('[data-k=grant]');await ui.wait('[data-k=grant]:checked');await ui.shot('pilot-publish');
     await ui.btn('confirmPublish');await ui.wait('.hb-receipt');
     await ui.btn('back');await out();await auth('审稿人');
-    await ui.btn('tab-pending');await ui.wait('.hb-item');
+    await ui.btn('admin');await ui.wait('.hb-roster');await ui.shot('pilot-members');
+    await ui.set('memberSearch','山野');
+    assert.equal(await ui.js("document.querySelectorAll('[data-person]:not([hidden])').length"),1);
+    await ui.set('memberFilter','admin');await ui.wait('.hb-no-members:not([hidden])');
+    await ui.btn('reviewQueue');await ui.wait('.hb-item');
     await ui.wait('.hb-cover .hb-jpeg');
     await ui.shot('pilot-03');await ui.click('.hb-item');await ui.wait('[data-hb=play]');
     await ui.btn('play');await ui.wait('.hb-film');await ui.click('[data-k=inspected]');
@@ -178,6 +195,6 @@ test('invited Studio trial: create, invite, submit, check cover, approve, like a
     console.error('trial view',await ui.js("document.querySelector('.hb-error')?.textContent"),browser.page.errors.slice(-2));
     throw e;
   }finally{
-    await browser.close();await srv.close();fs.rmSync(home,{recursive:true,force:true,maxRetries:4});
+    await browser.close();await srv.close();await pilot.close();fs.rmSync(home,{recursive:true,force:true,maxRetries:4});
   }
 });

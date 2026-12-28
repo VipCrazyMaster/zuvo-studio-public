@@ -130,7 +130,7 @@ export function renderElement(el, theme, { assetUrl, background, interactive=fal
   const node = document.createElement('div');
   node.className = `zp-el zp-${el.type}`;
   node.dataset.id = el.id;
-  if (el.link) { node.dataset.link = el.link.slide; if (el.link.on === 'hover') node.dataset.linkOn = 'hover'; }
+  if (el.link) { node.dataset.link = el.link.slide; if(el.link.key){node.dataset.shortcut=el.link.key;node.setAttribute('aria-keyshortcuts',el.link.key);} if (el.link.on === 'hover') node.dataset.linkOn = 'hover'; }
   Object.assign(node.style, { left: `${el.x}px`, top: `${el.y}px`, width: `${el.w}px`, height: `${el.h}px` });
   const tf = transformOf(el);
   if (tf) node.style.transform = tf;

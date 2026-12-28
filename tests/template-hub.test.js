@@ -291,3 +291,25 @@ test('an outline and foreground keep one sample and edit, adjacent styles regrou
   const [x,y,z]=(await c.snapshot(used.project)).deck.slides[0].elements;
   assert.equal(x.text,'一起修改');assert.equal(y.text,x.text);assert.notEqual(z.text,x.text);assert.notEqual(x.color,y.color);
 });
+test('local deletion is confirmed, scoped to a saved copy, and persists after reopening', async t=>{
+  const {draft,c,srv,p,home}=await fixture(t);
+  const {id,time}=draft, original=structuredClone(p.deck);
+  const {url,token}=srv.info,bytes=await c.downloadTemplate(id);
+  const call=(action,data,transport='studio')=>fetch(url+'/api/templates/local/'+id+'/'+action,{
+    method:'POST',headers:{origin:new URL(url).origin,'x-zppt-client':transport,'x-zppt-token':token},body:JSON.stringify(data)});
+  const {recipe}=await (await call('install',{reviewed:id})).json();
+  const del={confirm:id,time};
+  assert.equal((await call('remove',del,'mcp')).ok,false);
+  assert.equal((await call('remove',{...del,time:time-1})).ok,false);
+  assert.equal((await call('remove',{})).ok,false);
+  assert.ok(srv.store.recipes.has(recipe));
+  assert.deepEqual(await (await call('remove',del)).json(),{removed:id});
+  assert.equal(srv.store.recipes.has(recipe),false);
+  assert.equal((await call('remove',del)).ok,false);
+  const reopened=new TemplateLibrary(home,srv.store);
+  assert.equal(fs.existsSync(reopened.file(id)),false);
+  assert.equal(reopened.list().length,0);
+  assert.ok(!Object.values(reopened.cache).some(x=>x.id===id));
+  assert.deepEqual(p.deck,original);
+  assert.equal((await c.importTemplate(bytes)).id,id);
+});

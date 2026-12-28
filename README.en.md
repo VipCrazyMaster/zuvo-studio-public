@@ -42,15 +42,17 @@
 
 ## Download
 
-For a first installation on Windows, choose the **[Windows installer](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.4/Zuvo-Studio-1.3.4-Setup-x64.exe)**. Use the portable edition to keep your workspace with the application, or Lite to work in a browser.
+[Release notes for 1.3.5](docs/releases/v1.3.5.md) · Import static HTML, save exports by title, search or favorite projects, and explore eight new techniques.
 
-| [v1.3.4](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/tag/v1.3.4) | Requirements | Launch |
+For a first installation on Windows, choose the **[Windows installer](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Setup-x64.exe)**. Use the portable edition to keep your workspace with the application, or Lite to work in a browser.
+
+| [v1.3.5](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/tag/v1.3.5) | Requirements | Launch |
 | --- | --- | --- |
-| [Windows installer · EXE](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.4/Zuvo-Studio-1.3.4-Setup-x64.exe) | Windows 10 or 11 x64. Includes Node.js. | Install and open Zuvo Studio from the Start menu. |
-| [Windows portable · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.4/Zuvo-Studio-1.3.4-Windows-x64.zip) | Same desktop requirements. The workspace stays in the extracted folder. | Extract the full archive and run `Start Zuvo Studio.cmd`. |
-| [Lite · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.4/Zuvo-Studio-1.3.4-Lite.zip) | Node.js 20+ and a modern browser. | Extract the full archive and run `Start Zuvo.cmd` on Windows. |
+| [Windows installer · EXE](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Setup-x64.exe) | Windows 10 or 11 x64. Includes Node.js. | Install and open Zuvo Studio from the Start menu. |
+| [Windows portable · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Windows-x64.zip) | Same desktop requirements. The workspace stays in the extracted folder. | Extract the full archive and run `Start Zuvo Studio.cmd`. |
+| [Lite · ZIP](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/Zuvo-Studio-1.3.5-Lite.zip) | Node.js 20+ and a modern browser. | Extract the full archive and run `Start Zuvo.cmd` on Windows. |
 
-Both desktop editions require .NET Framework 4.8 and WebView2. The Windows binaries are unsigned. Verify the download against [SHA256SUMS.txt](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.4/SHA256SUMS.txt). Before upgrading, close Studio, back up `Workspace` and follow the [migration guide](desktop/windows/README.md#upgrade-checks).
+Both desktop editions require .NET Framework 4.8 and WebView2. The Windows binaries are unsigned. Verify the download against [SHA256SUMS.txt](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/download/v1.3.5/SHA256SUMS.txt). Before upgrading, close Studio, back up `Workspace` and follow the [migration guide](desktop/windows/README.md#upgrade-checks).
 
 [All releases and release notes](https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases) · [Run from source](#developers)
 
@@ -72,7 +74,7 @@ Try selecting a chart and asking for a specific change.
 | **Work with AI** | Start with a brief, attachments or an existing slide. Watch the assistant select images and lay out each page. Select one object or a group to scope the next edit. |
 | **Fine-tune the canvas** | Edit text, shapes, tables and images directly. Lock finished elements and see which objects a change affected before undoing it. |
 | **Reuse a design** | Insert a full layout or pick from 81 compositions and 76 individual components. Turn your own decks into reusable templates in [Design Hub](docs/design-hub/README.md). |
-| **Choreograph motion** | Explore 57 animation techniques and 60 examples. Adjust timing, order and triggers on the timeline, then preview transitions and clickable navigation. |
+| **Choreograph motion** | Explore 65 techniques and 68 examples. Adjust timing, order and triggers on the timeline, then preview transitions and clickable navigation. |
 | **Build native charts** | Paste data from Excel or import XLSX, CSV and TSV files. Choose from 12 chart types and five themes. Double-click to update data or restyle charts across a deck. |
 
 ### One dataset, two questions

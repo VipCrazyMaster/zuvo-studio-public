@@ -2,6 +2,7 @@
 // this tab. All package content is rendered as data through Studio's renderer.
 import { $, $$, S, api, esc, TOKEN, openSheet, toast, view, slideIndex, assetUrl } from './core.js';
 import { renderSlide } from './render.js';
+import { exportName } from './export-names.js';
 import { saveDownload } from './save.js';
 import { makeCover } from './hub-cover.js';
 import { kitLabels,kitLibraries } from './kit-links.js';
@@ -142,8 +143,14 @@ export function openHub({onUse,library,initial={}}){
     dispose=libraryView({body,templates,selecting,button,act,render,run,draw,kb,state:shelf,
       fetchScene:r=>hub(localRoute(r.id)+'/browse'),resolveAsset:studioAsset,
       onDetail:async r=>showLocal(await detail(r)),onUse:async r=>use(await detail(r)),onPublish:publish,
+      onRemove:async (r,next)=>{
+        const current=screen;
+        await post(localRoute(r.id)+'/remove',{confirm:r.id,time:r.time},{'x-zppt-client':'studio'});
+        if(body.isConnected&&current===screen){shelf.active=next;await local();}
+        toast('已删除本地模板「'+r.name+'」');
+      },
       onCopy:async r=>pick(await post(localRoute(r.id)+'/organize')),
-      onExport:async r=>saveDownload('zuvo-'+r.id.slice(0,12)+'.ztemplate',await hub(localRoute(r.id)+'/download')),
+      onExport:async r=>saveDownload(exportName(r.name,'ztemplate'),await hub(localRoute(r.id)+'/download')),
       onImport:async file=>pick(await hub('import',{method:'POST',headers:{'content-type':'application/octet-stream'},body:file})),
       onBuild:begin,onTour:beginTour,onCloud:cloud,resume:activeTask?()=>watch(activeTask):null});
   }
@@ -306,7 +313,7 @@ export function openHub({onUse,library,initial={}}){
     act('rebuild',async()=>{await begin(d);});
     act('export',async()=>{
       const blob=await hub(localRoute(d.id)+'/download');
-      await saveDownload('zuvo-'+d.id.slice(0,12)+'.ztemplate',blob);
+      await saveDownload(exportName(d.name,'ztemplate'),blob);
     });
     act('publish',()=>publish(d));act('use',()=>use(d));act('fields',chooseFields);
     act('edit',()=>edit(d));act('semantic',()=>semantic(d));

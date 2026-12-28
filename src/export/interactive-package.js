@@ -25,7 +25,8 @@ const stamp=file=>{
   return s?.isFile()?[s.size,s.mtimeNs,s.ctimeNs,s.ino].join('/'):'';
 };
 const nameFor=project=>project.id+'-interactive-r'+project.deck.revision+'.zip';
-const fingerprint=(project,key)=>hash(JSON.stringify([project.deck.slides,project.deck.theme,
+// Exported geometry and the offline player can change between Studio builds.
+const fingerprint=(project,key)=>hash(JSON.stringify(['picture-frame-3',project.deck.slides,project.deck.theme,
   project.deck.title,project.deck.revision,scenarioRuntime(),probe,key,stamp(path.join(player,'ZuvoPlayer.exe'))]));
 const attr=(tag,key)=>tag.match(new RegExp(' '+key+'="([^"]+)"'))?.[1];
 
@@ -147,7 +148,9 @@ async function assemble(project,fonts,signal){
   output.file('review.json',JSON.stringify(report,null,2));
   output.file('打开说明.txt','\uFEFF'+title+'\r\n\r\n请先完整解压。\r\n'+
     (hosted?'在装有桌面 PowerPoint 和 WebView2 的 Windows 电脑上，双击 ZuvoPlayer.exe。直接打开 PPTX 可查看初始值和使用原生跳转。拖动滑块可试算，单击数值可精确输入，RESET 回到初始值。\r\n':'双击 Presentation.pptx，在放映模式中使用页内链接。\r\n')+
-    '双击 Show.html 可离线放映。使用方向键翻页，Esc 退出放映。\r\n'+
+    (deck.slides.some(s=>s.elements.some(e=>e.link?.key))?
+      '双击 Show.html 可离线放映。点击画面选项，或按放映栏显示的快捷键。PowerPoint 放映使用鼠标点击选项。\r\n':
+      '双击 Show.html 可离线放映。使用方向键翻页，Esc 退出放映。\r\n')+
     '此包只对应本次导出。请在 Studio 更改参数后重新导出，勿混用不同版本的放映器和文稿。');
   const bytes=await output.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:1}});
   current();

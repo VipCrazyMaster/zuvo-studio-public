@@ -1,5 +1,5 @@
 {
-  "count": 42,
+  "count": 50,
   "items": [
     {
       "no": 1,
@@ -293,6 +293,62 @@
       "id": "T042",
       "recipes": [
         "motion.ocean-video-finale"
+      ]
+    },
+    {
+      "no": 43,
+      "id": "T043",
+      "recipes": [
+        "layout.winding-ribbon"
+      ]
+    },
+    {
+      "no": 44,
+      "id": "T044",
+      "recipes": [
+        "motion.drifting-gallery"
+      ]
+    },
+    {
+      "no": 45,
+      "id": "T045",
+      "recipes": [
+        "motion.folded-scroll"
+      ]
+    },
+    {
+      "no": 46,
+      "id": "T046",
+      "recipes": [
+        "effect.portrait-aperture"
+      ]
+    },
+    {
+      "no": 47,
+      "id": "T047",
+      "recipes": [
+        "layout.folded-extension"
+      ]
+    },
+    {
+      "no": 48,
+      "id": "T048",
+      "recipes": [
+        "layout.subject-breakout"
+      ]
+    },
+    {
+      "no": 49,
+      "id": "T049",
+      "recipes": [
+        "motion.torn-paper-reveal"
+      ]
+    },
+    {
+      "no": 50,
+      "id": "T050",
+      "recipes": [
+        "interaction.branching-encounter"
       ]
     }
   ]

@@ -1,3 +1,4 @@
+import { exportName } from './export-names.js';
 import { saveDownload, nativeWindow } from './save.js';
 import { $, $$, S, api, esc, openSheet, toast, view } from './core.js';
 import { gotoSlide } from './actions.js';
@@ -123,7 +124,7 @@ export function deliverySheet({exportDeck,goTimeline}) {
         }
         if(project!==S.projectId || rev!==view().revision)throw Error('文稿已变化，请重新导出。');
         const lines=view().slides.map((s,i)=>['第 '+(i+1)+' 页',...s.elements.flatMap(el=>el.rows?.map(row=>row.join('\t'))||[el.text||el.runs?.map(r=>r.text).join('')||''])].filter(Boolean).join('\r\n'));
-        close();await saveDownload(`${project}-r${rev}.txt`,new Blob(['\ufeff',lines.join('\r\n\r\n')],{type:'text/plain;charset=utf-8'}),project);
+        close();await saveDownload(exportName(view().title,'txt'),new Blob(['\ufeff',lines.join('\r\n\r\n')],{type:'text/plain;charset=utf-8'}),project);
         return;
       }
       const path=kind==='pdf'?(nativeWindow()?'pdf?save=1':'pdf'):kind==='outline'?'export?titles=outline':kind==='audit'?'export?audit=1':kind==='web'?'offline-show':'powerpoint-show';
@@ -138,7 +139,7 @@ export function deliverySheet({exportDeck,goTimeline}) {
         return;
       }
       if(kind==='audit')return auditSheet(data,project,goTimeline);
-      await saveDownload(`${project}-r${rev}.${kind==='pdf'?'pdf':kind==='web'?'html':'ppsx'}`,data,project);
+      await saveDownload(exportName(view().title,kind==='pdf'?'pdf':kind==='web'?'html':'ppsx'),data,project);
     }catch(e){
       if(e.info?.code==='DELIVERY_COPY'){close();$('#checkBtn').click();return;}
       if(!host.classList.contains('on'))toast(e.message,{kind:'err'});

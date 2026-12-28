@@ -175,7 +175,7 @@ export class ApiAgent {
     }
     if(signal.aborted || project.deck!==deck)fail('文稿已变化，请重新发送。');
     const mode=images?'online':'local';
-    const resources=resourceChoice(deck,{...input.animation_brief,instruction:input.instruction,media:mode,single:['slide','selection'].includes(scope.kind)});
+    const resources=resourceChoice(deck,{...input.animation_brief,instruction:input.instruction,media:mode,scope,single:['slide','selection'].includes(scope.kind)});
     const content = JSON.stringify({instruction:input.instruction,resources,animation_brief:input.animation_brief?
       agentBrief({...input.animation_brief,media:mode}):undefined, ...context(deck,scope), ...(attachments.length?{attachments}:{})}, (k,v)=>k==='native'?undefined:v);
     if (content.length > 90000) fail('所选内容较多，请分几页处理。');

@@ -1,4 +1,5 @@
 import {bindWindow,presentInPlace} from './window.js';
+import { exportName } from './export-names.js';
 import { saveDownload, nativeWindow } from './save.js';
 // zuoyi-ppt Studio — boot, live sync, top bar, agent feed, log, keyboard.
 import { bindLanguage,translate } from './locale.js';
@@ -27,7 +28,8 @@ import { renderImages, resetImages, taskImages } from './image-generation.js';
 import { deliverySheet,reviewQuality } from './delivery.js';
 import { setupTimeline } from './timeline.js';
 import { modelTrace } from './codex-models.js';
-import { setupImport, bindDropImport, pickPptx } from './importer.js';
+import {projectPicker,openedProject,confirmTrashClear} from './project-picker.js';
+import { setupImport, bindDropImport, pickPptx, pickHtml } from './importer.js';
 import { guideSheet, offerGuideOnce } from './guide.js';
 import { setupTours } from './tour.js';
 import * as HX from './history.js';
@@ -52,8 +54,9 @@ const docName=p=>{
 };
 const menuHeaders={'x-zppt-client':'studio'};
 async function projectList(){
-  const {projects,trash}=await api('/projects?trash=1',{headers:menuHeaders});
+  const {projects,trash,pinned}=await api('/projects?trash=1',{headers:menuHeaders});
   deletedProjects=trash||[];
+  S.workspacePinned=!!pinned;
   S.projects=projects;
   return projects;
 }
@@ -84,6 +87,7 @@ async function openProject(id) {
   S.projectId = id; S.slideId = null; S.selection = []; S.region = null; S.messages = []; S.log = []; S.scope = { kind: 'auto', slide_ids: [] };
   HX.resetHistory(); $('#log').innerHTML = '';
   safeSet('zppt.project', id);
+  openedProject(id);
   history.replaceState(null, '', `?project=${encodeURIComponent(id)}`);
   $('#app').classList.remove('no-project');
   if (!await resync()) return;
@@ -243,7 +247,7 @@ onRender('top', () => {
   const p = S.projects.find((x) => x.id === S.projectId);
   const title=docName(v||p);
   $('#projName').textContent = title;
-  $('#projBtn').title = title+' · '+translate('切换项目');
+  $('#projBtn').title = title+' · '+translate('切换项目')+(S.workspacePinned?' · '+translate('已固定工作区'):'');
   const t = $('#deckTitle');
   if (document.activeElement !== t) t.value = v?.title || '';
   const { working, listening, any } = A.agentOnline();
@@ -265,21 +269,22 @@ onRender('top', () => {
 setInterval(() => invalidate('top', 'feed', 'route', 'composer'), 15000);
 
 $('#presence').onclick = () => setTab('agent', { open: true });
+import {setupReleaseCheck} from './releases.js';
+setupReleaseCheck();
 $('#projBtn').onclick = async (e) => {
   const anchor = e.currentTarget;
   try { await S.store?.settle(); await projectList(); } catch(err){toast(err.message,{kind:'err'});return;}
-  openMenu([
-    ...S.projects.map(p=>({
+  projectPicker(anchor,S.projects.map(p=>({
       label:docName(p),title:docName(p)+' · '+p.id,userText:true,hint:p.slides+' 页',checked:p.id===S.projectId,
       icon:p.id===S.projectId?I.check:'',fn:()=>p.id!==S.projectId&&switchProject(p.id),
       action:{label:translate('删除')+' '+docName(p),icon:I.trash,fn:()=>confirmTrash(p)}
-    })),
-    '-',
+    })), [
     ...(deletedProjects.length?[{label:'最近删除',icon:I.undo,hint:String(deletedProjects.length),fn:showTrash}]:[]),
     { label: '新建项目…', icon: I.plus, fn: newProjectSheet },
     { label: '导入 PPTX 为新项目…', icon: I.upload, fn: () => pickPptx() },
     ...(S.projectId ? [{ label: '把 PPTX 加到当前项目…', icon: I.upload, fn: () => pickPptx({ mode: 'append' }) }] : []),
-  ], anchor, { className: 'proj-menu' });
+    {label:'导入 HTML…',icon:I.upload,fn:()=>pickHtml()},
+  ]);
 };
 async function changeTrash(p,action){
   return api('/projects/'+encodeURIComponent(p.id)+'/'+action,{
@@ -355,7 +360,8 @@ function showTrash(){
   const rows=deletedProjects.map((p,i)=>'<div class="trash-item"><div data-user><b title="'+esc(docName(p))+'">'+esc(docName(p))+
     '</b><small class="dim">'+esc(p.id)+'</small></div><span class="dim">'+p.slides+' 页</span>'+
     '<button class="btn" data-restore="'+i+'">还原</button><button class="btn project-trash" data-purge="'+i+'">彻底删除</button></div>').join('');
-  const {host,close}=openSheet('<h2>最近删除</h2><div class="trash-scroll">'+rows+'</div><div class="sheet-acts"><button class="btn" data-close>关闭</button></div>');
+  const {host,close}=openSheet('<h2>最近删除</h2><div class="trash-scroll">'+rows+'</div><div class="sheet-acts"><button class="btn project-trash" data-clear-trash>清空最近删除</button><button class="btn" data-close>关闭</button></div>');
+  $('[data-clear-trash]',host).onclick=()=>{const items=deletedProjects.slice();close();confirmTrashClear(items,docName,async()=>{await projectList();if(deletedProjects.length)showTrash();else if(!S.projectId)newProjectSheet()})};
   for(const b of $$('[data-restore]',host)){
     const rec=deletedProjects[+b.dataset.restore];
     const purge=$('[data-purge]',b.parentElement);
@@ -364,6 +370,12 @@ function showTrash(){
   }
 }
 setupImport({
+  chooseAssistant:(id,provider)=>safeSet('zuvo.agent.'+id,provider),
+  prepareInstruction:(instruction,provider)=>{
+    input.value=instruction;autosize();setTab('agent',{open:true});
+    if(provider==='api'&&S.provider==='api')apiSettings();
+    else toast('请选择并连接项目助手，然后发送已填好的优化要求。');
+  },
   refreshProjects: async () => { try { S.projects = (await api('/projects')).projects; } catch {} },
   openProject: (id) => switchProject(id),
 });
@@ -383,6 +395,7 @@ function newProjectSheet() {
   const { host, close } = openSheet(`<div class="np-heading"><div><span class="eyebrow" data-studio-version>Zuvo Studio</span><h2>创建 PPT</h2></div><button class="lang-switch" type="button" data-lang-switch>EN</button></div>
     <button type="button" id="npImport" class="new-import">${I.upload}<strong>打开现有 PPTX</strong>
       <small>作为独立项目导入，保留原文件</small><span>↗</span></button>
+    <button type="button" id="npHtml" class="new-import">${I.upload}<strong>导入 HTML</strong><small>还原为可编辑页面，可交给 Agent 优化</small><span>↗</span></button>
     <form id="npForm"><label class="np-label" for="npId">文稿名称</label>
     <input id="npId" maxlength="120" autocomplete="off" spellcheck="false" placeholder="未命名演示文稿" value="${esc(defaultProjectId())}">
     <div class="np-assistant" ${S.studio && !['codex','deepseek-harness'].includes(S.studio.target_agent_id)?'hidden':''}>
@@ -395,6 +408,7 @@ function newProjectSheet() {
     <div class="sheet-acts">${deletedProjects.length?'<button class="btn" type="button" data-restore-list>最近删除</button>':''}<button type="button" class="btn" data-close>取消</button><button class="btn primary" type="submit" id="npGo">创建</button></div></form>`);
   $('[data-restore-list]',host)?.addEventListener('click',()=>{close();showTrash();});
   $('#npImport', host).onclick = () => { close(); pickPptx(); };
+  $('#npHtml',host).onclick=()=>{close();pickHtml()};
   const inp = $('#npId', host), brief = $('#npBrief', host), go = $('#npGo', host);
   const assistant = $('#npAgent',host);
   const badge = $('[data-studio-version]',host);
@@ -528,13 +542,14 @@ async function exportDeck(force = false) {
     // The file is ready. Waiting for Save As is not export work.
     b.classList.remove('busy');
     if(nativeWindow())$('span',b).textContent='选择位置';
+    const name=exportName(view().title,'pptx');
     if(!await saveDownload(r.name,null,project))return;
     const extra = [r.motion?.native ? `${r.motion.native} 个原生动画` : '', r.motion?.html_only?.length ? `${r.motion.html_only.length} 个只在网页演示里有` : '', r.issues.length ? `${r.issues.length} 条提示` : ''].filter(Boolean).join('，');
-    if (!nativeWindow()) toast(`已导出 ${r.name}${extra ? `（${extra}）` : ''}`, { kind: 'ok', ms: 5200, action: r.issues.length ? { label: '看提示', fn: () => issuesSheet(r.issues, false) } : null });
-    addLog('sys', `导出 ${r.name}`);
+    if (!nativeWindow()) toast(`已导出 ${name}${extra ? `（${extra}）` : ''}`, { kind: 'ok', ms: 5200, action: r.issues.length ? { label: '看提示', fn: () => issuesSheet(r.issues, false) } : null });
+    addLog('sys', `导出 ${name}`);
     if(project===S.projectId&&view().revision===r.revision)
       void reviewQuality({automatic:true,revision:r.revision,exportId:r.export_id});
-    dispatchEvent(new CustomEvent('zppt:exported', { detail: { name: r.name, project: S.projectId } }));
+    dispatchEvent(new CustomEvent('zppt:exported', { detail: { name, project: S.projectId } }));
   } catch (e) {
     if (e.info?.issues) issuesSheet(e.info.issues, true); else toast(e.message, { kind: 'err' });
   } finally {
@@ -1022,7 +1037,7 @@ function openCommands() {
     ['导入字体',()=>openFonts({pick:true})],['原生动画',()=>openOfficeLibrary(),'进入 强调 退出 路径 PowerPoint'],
     ['背景图片',A.setBackgroundImage],['找图',A.findImage,'图片 互联网 素材'],['关联素材目录',materialsSheet,'文件夹 工作区'],
     ['静态技法',()=>openLibrary('static'),'组件 组合 排版 资料 图表 边框'],['风格方向',()=>openLibrary('dirs')],['国赛路演',()=>openLibrary('dirs',{query:'国赛路演'}),'双创 挑战杯 创新创业 竞赛 pitch'],['导出 PDF',()=>{$('#deliverBtn').click();$('#sheet.on [data-delivery=pdf]')?.click();}],
-    ['导入 PPTX', () => pickPptx()], ['新建项目', newProjectSheet], ['从本页放映', () => $('#presentBtn').click()],
+    ['导入 PPTX', () => pickPptx()], ['导入 HTML…',()=>pickHtml()], ['新建项目', newProjectSheet], ['从本页放映', () => $('#presentBtn').click()],
     ['导出 PPTX', () => exportDeck()], ['交付核对 · 离线 HTML · PowerPoint PPSX', () => $('#deliverBtn').click()], ['编辑动画', () => setTab('motion',{open:true})],
     ['修改历史', () => setTab('log',{open:true})], ['复制当前页', () => A.duplicateSlide()],
     ...view().slides.map((s,i) => [`第 ${i+1} 页 · ${s.title || s.elements.find(e=>e.text)?.text?.slice(0,40) || s.id}`, () => A.gotoSlide(s.id)]),

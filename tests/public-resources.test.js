@@ -24,10 +24,10 @@ const actor={kind:'human',id:'studio'};
 const mock={src:'assets/photo.jpg',width:2048,height:1152,detail:23,coverage:100,text_zones:[{zone:'左上',ink:'白字',clear:99}]};
 
 test('a public distribution covers every recipe and all referenced files, without a workspace',()=>{
-  assert.equal(publicStudies.length,60);
-  assert.equal(new Set(publicStudies.map(s=>s.id)).size,60);
+  assert.equal(publicStudies.length,68);
+  assert.equal(new Set(publicStudies.map(s=>s.id)).size,68);
   const entries=gallery.index().filter(r=>r.category!=='base');
-  assert.equal(entries.length,57);
+  assert.equal(entries.length,65);
   const slides=[];
   const root='previews/showcase/';
   const notices=read('THIRD_PARTY_NOTICES.md');
@@ -54,7 +54,7 @@ test('a public distribution covers every recipe and all referenced files, withou
       }
     }
   }
-  assert.equal(slides.length,131);
+  assert.equal(slides.length,142);
 });
 
 test('every new font has a matching original license, pinned checksum and an embeddable face',()=>{

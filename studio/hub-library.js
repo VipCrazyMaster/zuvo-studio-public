@@ -42,7 +42,7 @@ export function makeStrip(container,doc,resolve,draw,select,initial=0){
 }
 
 export function libraryView({body,templates,selecting,button,act,render,run,draw,kb,fetchScene,resolveAsset,
-  onDetail,onUse,onPublish,onCopy,onExport,onImport,onBuild,onTour,onCloud,resume,state}){
+  onDetail,onUse,onPublish,onCopy,onRemove,onExport,onImport,onBuild,onTour,onCloud,resume,state}){
   const all=templates.length;
   const filters=['全部',...new Set(templates.map(tag))];
   if(!filters.includes(state.kind))state.kind='全部';
@@ -125,10 +125,29 @@ export function libraryView({body,templates,selecting,button,act,render,run,draw
     reader.innerHTML=`<div class="hb-reader-head"><div>
       <h2 title="${esc(r.name)}">${esc(r.name)}</h2>
       <p>${esc(r.category)}　·　${Number(r.pages)} 页　·　${kb(r.bytes)}　·　${esc(tag(r))}</p></div>
-      <div class="hb-bar">${button('info','查看详情','plain')}${button('downloadLocal',icon('export')+'导出','plain')}</div></div>
+      <div class="hb-bar">${button('info','查看详情','plain')}${button('downloadLocal',icon('export')+'导出','plain')}${selecting?'':button('removeLocal','删除','plain hb-remove')}</div></div>
       <div class="hb-proof"><div class="hb-view"><span>正在读取本地模板…</span></div></div>
       <div class="hb-filmline"></div><div class="hb-reader-bottom"></div>`;
     act('info',()=>onDetail(r));act('downloadLocal',()=>onExport(r));
+    act('removeLocal',()=>{
+      const dialog=document.createElement('dialog');
+      dialog.className='hb-confirm-remove';
+      dialog.setAttribute('aria-labelledby','hbRemoveTitle');
+      dialog.innerHTML=`<h3 id="hbRemoveTitle">删除本地模板「${esc(r.name)}」？</h3>
+        <p>将永久删除本机保存的这份模板${r.installed?'和已安装的配方':''}。原始文件、已有项目和社区发布的版本都会保留。</p>
+        <div class="hb-bar">${button('keepLocal','取消')}${button('confirmRemove','删除本地模板','hb-destructive')}</div>`;
+      reader.append(dialog);
+      dialog.onkeydown=e=>e.stopPropagation();
+      dialog.onclose=()=>dialog.remove();
+      act('keepLocal',()=>dialog.close());
+      act('confirmRemove',async()=>{
+        const i=shown.indexOf(r);
+        dialog.close();
+        await onRemove(r,(shown[i+1]||shown[i-1])?.id);
+      });
+      dialog.showModal();
+      $('[data-hb=keepLocal]',dialog).focus();
+    });
     const bottom=$('.hb-reader-bottom',reader);
     bottom.innerHTML='<small>正在检查模板…</small>';
     return fetch(r).then(data=>{

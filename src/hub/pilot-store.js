@@ -218,8 +218,7 @@ export class PilotStore {
       conflict(prev.sha===sha&&(id?prev.id===id:prev.ver===1)&&prev.ver===base+1&&JSON.parse(prev.info).ai===(ai==='yes'),'提交标识已使用');
       return {id:prev.id,version:prev.ver,sha,status:prev.state};
     }
-    requireHub(JSON.parse(bytes.toString()).template?.version===2,400,'请先在 Studio 升级模板');
-    const t=unpack(bytes),m=t.manifest;
+    const t=unpack(bytes,{requireV2:true}),m=t.manifest;
     const info={name:m.name,category:m.category,scope:m.scope,source:m.source,compatibility:m.compatibility,
       pages:t.scene.slides.length,fields:t.variables.filter(v=>!v.fixed).length,ai:ai==='yes',
       license:'community-use',principle:t.recipe.principle,variation:t.recipe.variation,authorNote:t.recipe.author,

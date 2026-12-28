@@ -1,5 +1,17 @@
 // UI copy only. Documents, messages and user input are excluded by locale.js.
 export default {
+  "删除本地模板":"Delete local template", "导入 HTML":"Import HTML", "导入 HTML…":"Import HTML…", "导入为新项目":"Import as a new project",
+  "导入后交给 Agent 优化":"Ask the Agent to refine the deck after import",
+  "将转换后的整份文稿发给所选 Agent，检查版式与 PPTX 兼容性。也可以先导入，连接后再发送。":"Send the converted deck to the selected Agent to review layout and PPTX compatibility. You can also connect and send it later.",
+  "原文件保留。静态页面会转换成可编辑的文字、图形、表格和内嵌图片。脚本、外部资源和网页特效会跳过。建议使用单文件 HTML。":"Keep the original file and convert static text, shapes, tables and embedded images. Scripts, external resources and web effects are skipped. Use a self-contained HTML file.",
+  "还原为可编辑页面，可交给 Agent 优化":"Create editable slides and optionally refine them with an Agent",
+  "搜索文稿名称或编号":"Search by name or ID", "文稿排序":"Sort projects", "按名称排序":"By name", "最近打开":"Recently opened",
+  "仅看收藏":"Favorites only", "收藏文稿":"Favorite project", "没有符合条件的文稿":"No matching projects",
+  "清空最近删除？":"Empty recently deleted?", "永久删除全部":"Permanently delete all", "已清空最近删除":"Recently deleted emptied",
+  "以下文稿及项目内素材和历史记录将永久删除，无法还原。":"These projects, including their assets and history, will be permanently deleted.",
+  "外部关联文件将保留。":"Linked external files will be kept.", "检查更新":"Check for updates", "当前版本":"Current version", "发现新版本":"New release", "没有更高的正式版本。":"No newer stable release.", "打开 GitHub 下载页 ↗":"GitHub releases ↗", "正在检查 GitHub 最新版本…":"Checking GitHub releases…", "暂时无法连接 GitHub，可以手动查看下载页。":"Could not reach GitHub. Open the releases page manually.", "GitHub 暂时限制了检查次数，请稍后再试。":"GitHub rate limit reached. Please try again later.", "已请求打开下载页，不会自动安装。":"Opening the download page. Nothing will be installed automatically.", "清空最近删除":"Empty recently deleted", "放映快捷键":"Playback shortcut", "这一页已使用该按键。":"This key is already in use on this slide.",
+  "Studio 和离线网页可按键跳转，PowerPoint 请点击画面按钮。":"Keys work in Studio and offline HTML. Click the buttons in PowerPoint.",
+  "已固定工作区":"Pinned workspace",
   '实拍片源与选片指引…':'Footage sources and guide…','交互设计指引…':'Interaction design guide…',
   "交互":"Interact", "交互试算与页面跳转":"Simulations and slide links",
   "利润试算…":"Profit simulator…", "利润试算":"Profit simulator", "页内导航…":"Slide navigation…",

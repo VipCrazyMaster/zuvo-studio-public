@@ -88,6 +88,39 @@ export class TemplateLibrary {
     return bytes;
   }
   get(id){return unpack(this.bytes(id));}
+  remove(id,{confirm,time}={}){
+    const row=this.index[sourceId(id)];
+    if(!row)issue('模板不存在，请刷新本地模板。','NOT_FOUND');
+    check(confirm===id&&time===row.time,'这份模板已变更，请重新选择后确认删除。');
+    if(row.installed){
+      for(const p of this.store.projects.values()){
+        check(!p.design.plans.some(plan=>plan.status==='open'&&plan.recipes.some(r=>r.id===row.recipeId)),
+          '这份模板正在用于设计计划，请先完成该计划。');
+      }
+    }
+    const file=this.file(id),dir=path.dirname(this.root);
+    check([dir,this.root].every(d=>fs.lstatSync(d).isDirectory())&&fs.lstatSync(file).isFile(),'模板路径异常，已停止删除。');
+    this.bytes(id); // Verify that the on-disk copy still matches the selected package.
+    const index={...this.index},cache=Object.fromEntries(Object.entries(this.cache).filter(([,v])=>v.id!==id));
+    delete index[id];
+    const pending=file+'.'+crypto.randomUUID()+'.pending';
+    const inventory=path.join(this.root,'index.json');
+    fs.renameSync(file,pending);
+    try{
+      save(path.join(this.root,'cache.json'),json(cache));
+      save(inventory,json(index));
+      fs.unlinkSync(pending);
+    }catch(error){
+      fs.renameSync(pending,file);
+      save(inventory,json(this.index));
+      throw error;
+    }
+    this.index=index;this.cache=cache;
+    if(this.mediaSlot?.key.startsWith(id+'-'))this.mediaSlot=null;
+    const recipes=this.store.recipes.recipes;
+    if(recipes.get(row.recipeId)?.template_id===id)recipes.delete(row.recipeId);
+    return {removed:id};
+  }
   remember(t,origin='local',scan){
     validateTemplate(t);
     const bytes=pack(t),id=hash(bytes);

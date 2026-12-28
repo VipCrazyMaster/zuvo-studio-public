@@ -21,6 +21,8 @@ import { searchImages, imageCapabilities, fetchThumb, ImageError } from './asset
 import {composeVisual,visualInput} from './runtime/visual-composer.js';
 import { screenshotSlide, reviewVisuals } from './render/screenshot.js';
 import { serverInfoPath, defaultHome, homeId } from './config.js';
+import { directPlan } from './runtime/creation-questions.js';
+import { checkRelease } from './app/releases.js';
 import { PACKAGE_VERSION } from './identity.js';
 import { bindingsFor,catalogOps,visualCatalog,nativePart } from './components/parts.js';
 import { builtComponent } from './runtime/component-evidence.js';
@@ -33,6 +35,7 @@ import { resourceChoice } from './runtime/resource-choice.js';
 import { resolveBrief } from './runtime/motion-brief.js';
 import { createShowcase } from './showcase.js';
 import { wakeCodex } from './app/codex-wake.js';
+import { attachmentName } from '../studio/export-names.js';
 import { saveCopy } from './app/save-copy.js';
 import { ApiAgent } from './bridge/api-agent.js';
 import { prepareJobImages } from './bridge/image-generation.js';
@@ -85,7 +88,7 @@ export function studioConfig(env = process.env) {
   return { target_agent_id: t, target_name: env.ZPPT_STUDIO_TARGET_NAME || ({ codex: 'Codex', 'deepseek-harness': 'DeepSeek Harness' }[t] || t) };
 }
 
-export function startServer({ port = 4317, home = defaultHome(), projectsDir, host = '127.0.0.1', fallbackToFreePort = false, windowTracker = null, chooseSave, writeInfo = true, onShutdown = null, studio = studioConfig(), recipeGate = true, communityUrl = process.env.ZUVO_HUB_URL, createCodex, createDsh } = {}) {
+export function startServer({ port = 4317, home = defaultHome(), projectsDir, host = '127.0.0.1', fallbackToFreePort = false, windowTracker = null, chooseSave, writeInfo = true, onShutdown = null, studio = studioConfig(), pinned = false, recipeGate = true, communityUrl = process.env.ZUVO_HUB_URL, createCodex, createDsh } = {}) {
   const instance = crypto.randomUUID();
   let reviewing=false;
   async function inspectVisuals(project,slides,assets){
@@ -125,7 +128,7 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
   };
   const sendErr = (res, err) => {
     if (err instanceof RuntimeError) {
-      const code = { DELIVERY_COPY: 422, STAGE_IN_FLIGHT: 409, FEEDBACK_PENDING: 409, NOT_FOUND: 404, STALE_REVISION: 409, UNDO_CONFLICT: 409, REVERT_CONFLICT: 409, JOB_ACTIVE: 409, DESIGN_PLAN_REQUIRED: 428, RECIPE_REQUIRED: 428, RECIPE_NOT_LOADED: 428, RECIPE_NOT_APPLIED: 409, PLAN_CLOSED: 409, SCOPE_VIOLATION: 403, LOCKED: 423, JOB_CLOSED: 409, JOB_CLAIMED: 409, JOB_NOT_CLAIMED: 409, JOB_NOT_YOURS: 403, LEASE_LOST: 409, FORBIDDEN: 403, EXISTS: 409, NOTHING_TO_UNDO: 409, NOTHING_TO_REDO: 409, TOO_LARGE: 413, TOO_MANY: 413, UNSUPPORTED_TYPE: 415, RATE_LIMITED: 429, CANCELLED: 499, FETCH_FAILED: 502, SOURCE_FAILED: 502, TYPE_MISMATCH: 415, ATTACHMENT_IN_USE: 409, CORRUPT: 500 }[err.code] || 400;
+      const code = { DELIVERY_COPY: 422, STAGE_IN_FLIGHT: 409, FEEDBACK_PENDING: 409, NOT_FOUND: 404, STALE_REVISION: 409, UNDO_CONFLICT: 409, REVERT_CONFLICT: 409, JOB_ACTIVE: 409, BRIEF_REQUIRED: 428, DESIGN_PLAN_REQUIRED: 428, RECIPE_REQUIRED: 428, RECIPE_NOT_LOADED: 428, RECIPE_NOT_APPLIED: 409, PLAN_CLOSED: 409, SCOPE_VIOLATION: 403, LOCKED: 423, JOB_CLOSED: 409, JOB_CLAIMED: 409, JOB_NOT_CLAIMED: 409, JOB_NOT_YOURS: 403, LEASE_LOST: 409, FORBIDDEN: 403, EXISTS: 409, NOTHING_TO_UNDO: 409, NOTHING_TO_REDO: 409, TOO_LARGE: 413, TOO_MANY: 413, UNSUPPORTED_TYPE: 415, RATE_LIMITED: 429, CANCELLED: 499, FETCH_FAILED: 502, SOURCE_FAILED: 502, TYPE_MISMATCH: 415, ATTACHMENT_IN_USE: 409, CORRUPT: 500 }[err.code] || 400;
       return send(res, code, { error: err.toJSON() });
     }
     console.error(err);
@@ -349,6 +352,11 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
       }
       // Which agent-facing entry point made this call (observed, not declared).
       const transport = ['mcp', 'cli', 'bridge', 'studio'].includes(req.headers['x-zppt-client']) ? req.headers['x-zppt-client'] : 'http';
+      if(url.pathname==='/api/updates/check'&&req.method==='POST'){
+        if(transport!=='studio'||!req.headers['x-zppt-token']||req.headers.origin!=='http://'+req.headers.host)
+          throw new RuntimeError('INVALID','请在 Studio 中检查更新。');
+        return send(res,200,await checkRelease(PACKAGE_VERSION));
+      }
       // /api/agents: the server-wide Agent Registry (ADR-004)
       // Tutorial technique library (Task 37): INDEX for routing, full bodies with proof of loading.
       // 设计库 → 动画: every tutorial technique, with the in-app reproduction slides that play it
@@ -411,6 +419,13 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
         try { return send(res, 200, await searchImages(q.get('q'), { source: q.get('source') || 'all', license: q.get('license') || 'commercial', min_width: Number(q.get('min_width')) || 1000, limit: Math.min(40, Number(q.get('limit')) || 20) })); }
         catch (e) { if (e instanceof ImageError) throw new RuntimeError(e.code, e.message); throw e; }
       }
+      if(url.pathname==='/api/import/html'&&req.method==='POST'){
+        if(transport!=='studio'||!req.headers['x-zppt-token']||req.headers.origin!=='http://'+req.headers.host)
+          throw new RuntimeError('INVALID','请在 Studio 中导入 HTML。');
+        const body=await readJson(req,128*1024*1024);
+        if(req.aborted||res.destroyed)return;
+        return send(res,201,store.importHtml(body));
+      }
       if (parts[1] === 'import' && parts[2] === 'pptx' && !parts[3] && req.method === 'POST') {
         const signal = abortOn(req, res);
         const { name, body } = await readUpload(req, importLimits().file_bytes, '文件');
@@ -421,8 +436,15 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
       if (parts[1] !== 'projects') return send(res, 404, { error: { code: 'NOT_FOUND', message: 'unknown endpoint' } });
       if (parts.length === 2) {
         if (req.method === 'GET') return send(res, 200, { projects: store.list(),
-          ...(transport==='studio' && url.searchParams.get('trash')==='1'?{trash:store.trashed()}:{}) });
+          ...(transport==='studio' && url.searchParams.get('trash')==='1'?{trash:store.trashed(),...(pinned?{pinned:true}:{})}:{}) });
         if (req.method === 'POST') { const b = await readJson(req); const p = store.create(b); return send(res, 201, p.snapshot()); }
+      }
+      if(parts.length===4&&parts[2]==='trash'&&parts[3]==='purge-all'&&req.method==='POST'){
+        if(transport!=='studio'||!req.headers['x-zppt-token']||req.headers.origin!=='http://'+req.headers.host)
+          throw new RuntimeError('FORBIDDEN','请从本机 Studio 的项目菜单操作。');
+        const b=await readJson(req,1024*1024);
+        if(b?.permanent!==true)throw new RuntimeError('INVALID','请确认清空最近删除。');
+        return send(res,200,store.emptyTrash(b.records));
       }
       if(parts.length===4 && ['trash','restore','purge'].includes(parts[3]) && req.method==='POST'){
         if(transport!=='studio'||!req.headers['x-zppt-token']||req.headers.origin!=='http://'+req.headers.host)
@@ -639,7 +661,7 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
         const b = await readJson(req);
         const actor = b.actor || { kind: 'human', id: 'studio' };
         if (actor.kind === 'agent' && actor.id) registry.touch(actor.id, { transport });
-        if (parts[4] === 'plan' && m === 'POST') return send(res, 200, project.designPlan(b, actor));
+        if (parts[4] === 'plan' && m === 'POST') return send(res, 200, project.designPlan(directPlan(b,transport), actor));
         if (parts[4] === 'use' && m === 'POST') return send(res, 200, project.recordRecipeUse(b, actor));
         if (parts[4] === 'verify' && m === 'POST') return send(res, 200, project.verifyRecipeUse(b, actor));
         if (parts[4] === 'close' && m === 'POST') return send(res, 200, project.closeDesignPlan(b, actor));
@@ -719,19 +741,19 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
         const pdf=await printer.print(project,server.address().port,abortOn(req,res));
         if(url.searchParams.get('save')==='1')return send(res,200,pdf);
         return sendFile(req,res,pdf.file,'application/pdf',{'cache-control':'no-store',
-          'content-disposition':`attachment; filename="${pdf.name}"`});
+          'content-disposition':attachmentName(project.deck.title,'pdf')});
       }
       if (sub === 'offline-show' && m === 'POST') {
         const html = await prepareExport(project,workspaceFonts,'web');
         return send(res, 200, html, { 'content-type':'text/html; charset=utf-8',
-          'content-disposition':`attachment; filename="${project.id}-r${project.deck.revision}.html"`, 'cache-control':'no-store' });
+          'content-disposition':attachmentName(project.deck.title,'html'), 'cache-control':'no-store' });
       }
       if (sub === 'powerpoint-show' && m === 'POST') {
         const deck = project.deck;
         if (!deck.slides.length) throw new RuntimeError('INVALID','请先添加页面。');
         const data=await prepareExport(project,workspaceFonts,'show');
         return send(res,200,data,{'content-type':'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
-          'content-disposition':`attachment; filename="${project.id}-r${deck.revision}.ppsx"`});
+          'content-disposition':attachmentName(deck.title,'ppsx')});
       }
       if (sub === 'export' && m === 'POST') {
         const v = project.validate();
@@ -745,7 +767,7 @@ export function startServer({ port = 4317, home = defaultHome(), projectsDir, ho
         const file = path.join(project.dir, 'exports', path.basename(parts[4]));
         if (!fs.existsSync(file)) return send(res, 404, { error: { code: 'NOT_FOUND', message: 'no such export' } });
         const mime=file.endsWith('.json')?'application/json':file.endsWith('.pdf')?'application/pdf':file.endsWith('.zip')?'application/zip':'application/vnd.openxmlformats-officedocument.presentationml.presentation';
-        return sendFile(req,res,file,mime,{'content-disposition':`attachment; filename="${path.basename(file)}"`,'cache-control':'no-store'});
+        return sendFile(req,res,file,mime,{'content-disposition':attachmentName(project.deck.title,path.extname(file)),'cache-control':'no-store'});
       }
 
       if (sub === 'slides' && parts[5] === 'render.png' && m === 'GET') {

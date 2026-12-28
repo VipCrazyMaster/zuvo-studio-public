@@ -56,6 +56,10 @@ export class CommunityClient {
       if(r.status===401&&token!==null&&endpoint!=='me')issue('社区登录已失效，请重新登录','HUB_AUTH');
       let message;
       try{message=JSON.parse(data.toString()).error;}catch{}
+      if(r.status===413&&(!message||message==='请求体过大'))
+        issue('上传被社区或代理拦截，请管理员核对模板包上限和代理请求体限制。');
+      if(r.status===500&&headers['x-template-sha256'])
+        issue('社区未能保存模板。请管理员检查服务端版本、模板兼容性与存储空间。本地模板仍在。');
       issue(typeof message==='string'&&message.length<160?message:'社区拒绝了请求，请检查模板及配置。');
     }
     if(download){

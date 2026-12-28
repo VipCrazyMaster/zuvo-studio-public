@@ -6,11 +6,13 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openBrowser, probe, isAlive } from '../../src/app/launcher.js';
+import {pinnedWorkspace} from '../../src/app/workspace.js';
 import { serverInfoPath } from '../../src/config.js';
 import { claimWindow,browserWindows } from '../../src/app/window-owner.js';
 
 const base=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
-const home=path.join(base,'Workspace');
+const pinned=pinnedWorkspace();
+const home=pinned||path.join(base,'Workspace');
 const tmp=path.join(home,'Temp');
 fs.mkdirSync(tmp,{recursive:true});
 Object.assign(process.env,{TEMP:tmp,TMP:tmp,TMPDIR:tmp,ZPPT_HOME:home});
@@ -40,7 +42,7 @@ if(action==='start'){
   }
   const {startServer}=await import('../../src/server.js');
   if(ui)tracker=browserWindows(()=>service.shutdown('last-window'));
-  const service=await startServer({home,port:0,windowTracker:tracker,onShutdown:()=>process.exit(0)});
+  const service=await startServer({home,pinned:!!pinned,port:0,windowTracker:tracker,onShutdown:()=>process.exit(0)});
   if(ui)openBrowser(service.info.url+'/');
   for (const signal of ['SIGINT','SIGTERM']) process.on(signal,()=>service.shutdown(signal));
 } else if(action==='stop'){

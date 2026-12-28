@@ -62,7 +62,7 @@ foreach($name in 'src','studio','previews','skills','node_modules','bin','packag
   $to=Join-Path $app $name
   New-Item -ItemType Directory -Path (Split-Path $to -Parent) -Force | Out-Null
   if(Test-Path -LiteralPath $from -PathType Container){
-    & $node -e "require('node:fs').cpSync(process.argv[1],process.argv[2],{recursive:true,filter:p=>!['.zppt','.git','projects','.env','__pycache__','three','.bin'].includes(require('node:path').basename(p))})" $from $to
+    & $node -e "require('node:fs').cpSync(require('node:fs').realpathSync(process.argv[1]),process.argv[2],{recursive:true,filter:p=>!['.zppt','.git','projects','.env','__pycache__','three','.bin'].includes(require('node:path').basename(p))})" $from $to
     if($LASTEXITCODE){throw "Failed to stage $name"}
   }else{Copy-Item -LiteralPath $from -Destination $to -Force}
 }
@@ -97,7 +97,7 @@ foreach($leaf in 'ZuvoInstall.ini','Uninstall.exe','Start Zuvo Studio.lnk'){
   $checks+='Call CheckExistingFile'
 }
 [IO.File]::WriteAllLines("$assets\check-files.nsh",[string[]]$checks,[Text.UTF8Encoding]::new($true))
-$exe=Join-Path $OutputDir 'Zuvo-Studio-1.3.4-Setup-x64.exe'
+$exe=Join-Path $OutputDir 'Zuvo-Studio-1.3.5-Setup-x64.exe'
 & $nsis /INPUTCHARSET UTF8 /V2 "/DPAYLOAD=$dest" "/DASSETS=$assets" "/DOUTPUT=$exe" "$PSScriptRoot\installer.nsi"
 if($LASTEXITCODE){throw 'NSIS build failed'}
 Get-FileHash -LiteralPath $exe

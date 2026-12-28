@@ -89,7 +89,10 @@ test('Studio job supplies the brief and Agent gets actionable advice before vali
   const add=elements=>c.apply(id,{actor,job_id:job.id,plan_id,ops:elements.map(element=>({op:'add_element',slide_id:'intro',element}))});
   const result=await add(marks);
   assert.equal(result.cover_warnings[0].code,'COVER_FOCUS');
-  const p=srv.store.get(id),review=p.validate({review:true});
+  const p=srv.store.get(id);
+  assert.ok(p.validate({review:true}).issues.some(i=>i.code==='RECIPE_NOT_APPLIED'));
+  await c.recordRecipeUse(id,{actor,plan_id,recipe_id:recipe,slide_ids:['intro'],element_ids:marks.map(m=>m.id),note:'沿标题方向布置首屏音量线。'});
+  const review=p.validate({review:true});
   assert.ok(review.ok);assert.ok(review.issues.some(i=>i.code==='COVER_FOCUS'));
   assert.equal(p.deliveryIssues().length,0);
   const improved=await add([{...art,src,id:'subject',layer:'foreground',x:620,y:125,w:240,h:240}]);

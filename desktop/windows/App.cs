@@ -14,7 +14,7 @@ using System.Security.Cryptography;
 
 [assembly: System.Reflection.AssemblyTitle("Zuvo Studio")]
 [assembly: System.Reflection.AssemblyProduct("Zuvo Studio")]
-[assembly: System.Reflection.AssemblyVersion("1.3.5.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.6.0")]
 
 class Studio : Form {
     // Portable packages put the WebView host in runtime/ and expose the
@@ -26,7 +26,7 @@ class Studio : Form {
     static readonly bool HubPilot = File.Exists(Path.Combine(HostFolder,"portable.host")) &&
                                     File.Exists(Path.Combine(HostFolder,"hub-pilot.host"));
     static readonly bool HubOnline = HubPilot && File.Exists(Path.Combine(HostFolder,"hub-origin.txt"));
-    static readonly string HubTitle = HubOnline?" · 1.3.5 · 设计社区云端内测":HubPilot?" · Design Hub 内测":"";
+    static readonly string VersionSuffix = " · "+typeof(Studio).Assembly.GetName().Version.ToString(3);
     static string Home = Path.Combine(Root, "Workspace");
     static readonly bool Chinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
     static string Tr(string cn,string en) { return Chinese ? cn : en; }
@@ -85,7 +85,7 @@ class Studio : Form {
             if(!File.Exists(uninstaller)||!File.Exists(Path.Combine(App,"desktop","windows","host.mjs")))return 24;
             using(var record=hive.CreateSubKey(InstallKey)) {
                 record.SetValue("DisplayName","Zuvo Studio");
-                record.SetValue("DisplayVersion","1.3.5");
+                record.SetValue("DisplayVersion","1.3.6");
                 record.SetValue("InstallLocation",here);
                 record.SetValue("DisplayIcon",Application.ExecutablePath);
                 record.SetValue("Publisher","Zuvo Studio");
@@ -161,7 +161,7 @@ class Studio : Form {
     }
     public Studio(bool presenter) {
         presentation=presenter;
-        Text="Zuvo Studio"+HubTitle;
+        Text="Zuvo Studio"+VersionSuffix;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Graphite;
         StartPosition=FormStartPosition.CenterScreen;
@@ -324,7 +324,7 @@ class Studio : Form {
         };
         web.ContainsFullScreenElementChanged+=(s,e)=>Fullscreen(web.ContainsFullScreenElement);
         web.WindowCloseRequested+=(s,e)=>Close();
-        web.DocumentTitleChanged+=(s,e)=>{Text=(web.DocumentTitle.Length>0?web.DocumentTitle:"Zuvo Studio")+HubTitle;};
+        web.DocumentTitleChanged+=(s,e)=>{Text=(web.DocumentTitle.Length>0?web.DocumentTitle:"Zuvo Studio")+VersionSuffix;};
         web.DownloadStarting+=(s,e)=>{
             var leaf=Path.GetFileName(e.ResultFilePath);
             bool stockFont=Local(e.DownloadOperation.Uri)&&new Uri(e.DownloadOperation.Uri).AbsolutePath.StartsWith("/studio/typefaces/",StringComparison.Ordinal)&&leaf.EndsWith(".ttf",StringComparison.OrdinalIgnoreCase);
@@ -344,7 +344,39 @@ class Studio : Form {
            e.State=Local(e.Uri)&&e.PermissionKind==CoreWebView2PermissionKind.ClipboardRead&&e.IsUserInitiated?
              CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;
         };
+        bool choosing=false;
         web.WebMessageReceived+=(s,e)=>{
+            if(!presentation&&!choosing&&Local(e.Source)&&new Uri(e.Source).AbsolutePath=="/"&&
+                (e.WebMessageAsJson=="\"choose-materials\""||e.WebMessageAsJson=="\"choose-cli\"")){
+                string from=e.Source;
+                bool folder=e.WebMessageAsJson=="\"choose-materials\"";
+                choosing=true;
+                BeginInvoke((Action)delegate{
+                    string selected="";
+                    try{
+                        if(folder){
+                            using(var picker=new FolderBrowserDialog()){
+                                picker.Description=Tr("选择本机素材目录","Select a local materials folder");
+                                picker.ShowNewFolderButton=false;
+                                if(picker.ShowDialog(this)==DialogResult.OK)selected=picker.SelectedPath;
+                            }
+                        } else {
+                            using(var picker=new OpenFileDialog()){
+                                picker.Title=Tr("选择已安装的官方程序","Choose the installed app");
+                                picker.Filter="WorkBuddy / Doubao|WorkBuddy.exe;WorkBuddyAI.exe;codebuddy.exe;codebuddy.cmd;doubao.exe;doubao.cmd|All files|*.*";
+                                picker.CheckFileExists=true;picker.RestoreDirectory=true;
+                                if(picker.ShowDialog(this)==DialogResult.OK)selected=picker.FileName;
+                            }
+                        }
+                    }catch{selected="";}
+                    finally{
+                        choosing=false;
+                        if(!IsDisposed&&Local(web.Source)&&web.Source==from)
+                            web.PostWebMessageAsString((folder?"choose-materials:":"choose-cli:")+selected);
+                    }
+                });
+                return;
+            }
             if(!presentation&&Local(e.Source)&&e.WebMessageAsJson=="\"open-latest-release\""){
                 try{Process.Start(new ProcessStartInfo("https://github.com/zzyzuoyi-lab/zuvo-studio-public/releases/latest"){UseShellExecute=true});}
                 catch(Exception ex){MessageBox.Show(ex.Message,"Zuvo Studio");}
